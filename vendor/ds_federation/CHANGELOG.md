@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 0.9.0 (fichiers déposés dans l'interface)
+
+Aucune migration. Protocole inchangé (1.1) : A et B peuvent être mis à jour séparément, mais le contrôle n'agit
+que sur l'instance qui a la 0.9.0.
+
+- Démarches partagées : les fichiers déposés dans l'interface suivent les règles de l'API des fichiers (JPEG, PNG,
+  PDF, texte, 8 Mo au plus, extension et contenu conformes). Pièces jointes des champs et des annotations privées,
+  messagerie, avis d'experts (pièce jointe et fichier d'introduction), justificatif de décision (y compris par lot).
+  Les envois par l'API GraphQL de DS, qui passent par les mêmes identifiants signés, sont aussi contrôlés.
+- Refus : erreur de validation traduite (fr, en), affichée par DS comme ses propres erreurs de pièce jointe.
+- Indications de l'interface (`Attachment::Validation`) : formats proposés (attribut accept) et taille maximale
+  restreints, sans changer les options des champs.
+- Non contrôlés : fichiers déjà présents, copie d'un fichier existant (clonage), application des événements reçus.
+- `DS_FEDERATION_UPLOAD_POLICY=off` pour désactiver. Démarches non partagées : aucun changement.
+- 10 essais de plus (67 au total).
+
 ## 0.8.0 (API des fichiers, règles du 2026-12-10)
 
 Aucune migration. **Protocole 1.1 : mettre à jour les deux instances ensemble** (l'ancien point d'accès

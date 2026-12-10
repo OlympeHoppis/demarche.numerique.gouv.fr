@@ -19,11 +19,13 @@ module DsFederation
 
     # Erreur de règle : le fichier n'est pas recopié, et l'erreur est expliquée.
     class Refused < Error
-      attr_reader :code
+      # details : valeurs des messages traduits (ds_federation_<code> dans config/locales).
+      attr_reader :code, :details
 
-      def initialize(code, message)
+      def initialize(code, message, **details)
         super(message)
         @code = code
+        @details = details
       end
     end
 
@@ -39,17 +41,19 @@ module DsFederation
       name = filename.to_s
       unless TYPES.key?(type)
         raise Refused.new("file_type_not_allowed", "#{name} : type #{type.presence || 'inconnu'} non autorisé " \
-                                                   "(acceptés : JPEG, PNG, PDF, texte)")
+                                                   "(acceptés : JPEG, PNG, PDF, texte)", filename: name)
       end
       extension = File.extname(name).downcase
       unless TYPES[type][0].include?(extension)
         raise Refused.new("file_extension_mismatch", "#{name} : l'extension #{extension.presence || '(aucune)'} " \
-                                                     "ne correspond pas au type #{TYPES[type][1]}")
+                                                     "ne correspond pas au type #{TYPES[type][1]}",
+                           filename: name, extension: extension.presence || "-", type:)
       end
       if byte_size.to_i > MAX_BYTES
-        raise Refused.new("file_too_large", "#{name} : #{human(byte_size)}, au-delà de la limite de #{human(MAX_BYTES)}")
+        raise Refused.new("file_too_large", "#{name} : #{human(byte_size)}, au-delà de la limite de #{human(MAX_BYTES)}",
+                           filename: name, size: byte_size.to_i, max: MAX_BYTES)
       end
-      raise Refused.new("file_empty", "#{name} : fichier vide") unless byte_size.to_i.positive?
+      raise Refused.new("file_empty", "#{name} : fichier vide", filename: name) unless byte_size.to_i.positive?
 
       type
     end
@@ -67,7 +71,8 @@ module DsFederation
         end
       return if ok
 
-      raise Refused.new("file_content_mismatch", "#{filename} : le contenu ne correspond pas au type annoncé (#{TYPES.dig(type, 1) || type})")
+      raise Refused.new("file_content_mismatch", "#{filename} : le contenu ne correspond pas au type annoncé (#{TYPES.dig(type, 1) || type})",
+                        filename: filename.to_s, type:)
     end
 
     # Texte : pas d'octet nul ni de caractère de contrôle autre que tabulation, retours et saut de page.

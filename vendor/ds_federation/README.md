@@ -3,7 +3,7 @@
 Gem Rails (engine) qui ajoute à Démarches Numériques les **démarches partagées** entre deux instances,
 sans modifier le code de l'application. Spécification : voir le document « Démarches partagées entre instances ».
 
-**Version 0.7.0 = lots 1 à 5 + revue de code + règles du 10 décembre** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
+**Version 0.9.0 = lots 1 à 5 + revue de code + règles du 10 décembre + API des fichiers + contrôle des dépôts** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 
@@ -60,6 +60,17 @@ Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à o
   - Intégrité : taille, MD5, SHA-256 et type réel du contenu vérifiés ; en cas d'écart, nouvel essai puis motif affiché.
   - Protocole 1.1 : les deux instances doivent passer en 0.8.0 ensemble (l'ancien `/api/federation/blobs` est retiré).
 
+- 0.9.0 : mêmes règles pour les fichiers déposés dans l'interface, sur les démarches partagées (A et B).
+  - Pièces jointes des dossiers et des annotations privées, messagerie, avis d'experts, justificatif de décision :
+    JPEG, PNG, PDF ou texte, 8 Mo au plus, extension et contenu conformes. Sinon, le dépôt est refusé avec un
+    message (fr/en) à l'endroit habituel des erreurs de DS.
+  - Les indications du champ de dépôt (formats proposés, taille maximale) sont restreintes de la même façon,
+    sans modifier les réglages de la démarche.
+  - Seuls les nouveaux dépôts sont contrôlés : fichiers déjà présents, copies (clonage) et réplication ne le sont pas.
+  - Limites : le fichier est envoyé au stockage avant d'être refusé (DS supprime ensuite les fichiers non rattachés) ;
+    les natures imposées par DS (titre d'identité…) gardent leurs propres règles en plus.
+  - `DS_FEDERATION_UPLOAD_POLICY=off` désactive ce contrôle.
+
 Volontairement non synchronisés : modifications faites sur la réplique de la démarche, liste des experts et rattachement des instructeurs aux groupes (propres à chaque instance), suivi des dossiers par les instructeurs. Partage d'une démarche ayant déjà des dossiers et arrêt du partage : lot suivant.
 
 ## Dossiers (lot 3a)
@@ -114,6 +125,8 @@ l'application des suivants pour cette démarche.
 - **Base de données** : 5 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
 - **Routes** : l'API est montée automatiquement sous `/api/federation`, uniquement si `DS_FEDERATION_ENABLED=true`.
 - **Jobs** : file Sidekiq `default` (déjà écoutée par Démarches Numériques).
+- **Validations** (0.9.0) : contrôle des fichiers déposés ajouté aux pièces jointes des dossiers, de la messagerie,
+  des avis et au justificatif de décision, pour les démarches partagées seulement ; indications des champs de dépôt.
 
 Si `DS_FEDERATION_ENABLED` n'est pas à `true`, la gem ne monte aucune route et ne pose aucun point d'accroche.
 
@@ -123,6 +136,7 @@ Variables facultatives (0.6.0) :
 | --- | --- | --- |
 | `DS_FEDERATION_MAX_BATCH_BYTES` | `5242880` (5 Mo) | Taille maximale d'un envoi d'événements |
 | `DS_FEDERATION_ALLOW_HTTP` | `false` | Autorise l'appairage en `http://` en production (essais seulement) |
+| `DS_FEDERATION_UPLOAD_POLICY` | `shared` | Règles des fichiers appliquées aux dépôts dans l'interface pour les démarches partagées ; `off` = désactivé |
 | `DS_FEDERATION_REPLICA_ADMIN_ALLOWED` | instructeurs, experts, exports | Écritures permises sur une réplique (expressions régulières sur le chemin après `/admin/procedures/<id>`, séparées par des virgules ; `none` = aucune) |
 
 ## Exploitation (0.6.0)
