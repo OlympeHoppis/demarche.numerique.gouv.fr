@@ -15,7 +15,7 @@ module DsFederation
     ].join(",").freeze
 
     attr_accessor :enabled, :instance_id, :api_url, :private_key_pem,
-      :mount_path, :queue_name, :admin_parent_controller, :token_ttl, :clock_skew, :max_batch_size, :http_timeout,
+      :mount_path, :file_mount_path, :queue_name, :admin_parent_controller, :token_ttl, :clock_skew, :max_batch_size, :http_timeout,
       :hidden_type_champs, :max_batch_bytes, :allow_http, :replica_admin_allowed
 
     def initialize
@@ -25,6 +25,9 @@ module DsFederation
       # Les fichiers .env ne gèrent pas toujours les retours à la ligne : on accepte "\n" littéraux.
       @private_key_pem = ENV["DS_FEDERATION_PRIVATE_KEY"]&.gsub("\\n", "\n")
       @mount_path = ENV.fetch("DS_FEDERATION_MOUNT_PATH", "/api/federation")
+      # API des fichiers : même chemin sur les deux instances (l'instance partenaire y est jointe
+      # sur l'hôte de son DS_FEDERATION_API_URL).
+      @file_mount_path = ENV.fetch("DS_FEDERATION_FILE_MOUNT_PATH", "/api/file").chomp("/")
       @queue_name = ENV.fetch("DS_FEDERATION_QUEUE", "default") # file déjà écoutée par Sidekiq dans Démarches Numériques
       # Contrôleur dont hérite la page « Partage » : il fournit l'authentification
       # de l'administrateur, la mise en page et retrieve_procedure.

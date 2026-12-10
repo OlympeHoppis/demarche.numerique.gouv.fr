@@ -75,10 +75,12 @@ module DsFederation
 
     # L'application et le changement de statut sont validés ensemble : pas de double application après un arrêt brutal.
     def apply_one!(event)
-      Current.set(applying: true) do
+      Current.set(applying: true, file_notes: []) do
         InboxEvent.transaction do
           Applier.apply!(event)
-          event.update_columns(status: "applied", applied_at: Time.current, rejection_reason: nil)
+          # Appliqué ; les fichiers refusés par les règles d'échange sont notés pour la page Partage.
+          notes = Current.file_notes.presence && "Fichiers non recopiés : #{Current.file_notes.join(' ; ')}".first(2000)
+          event.update_columns(status: "applied", applied_at: Time.current, rejection_reason: notes)
         end
       end
     end

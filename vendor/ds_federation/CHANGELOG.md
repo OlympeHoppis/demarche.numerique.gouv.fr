@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 0.8.0 (API des fichiers, règles du 2026-12-10)
+
+Aucune migration. **Protocole 1.1 : mettre à jour les deux instances ensemble** (l'ancien point d'accès
+`GET /api/federation/blobs/:jeton` est retiré ; un événement en attente venant d'une 0.7 ne pourrait plus
+récupérer ses fichiers : après la mise à jour, `ds_federation:retry` puis `resync_dossiers` si besoin).
+
+- Points d'accès des fichiers sous `/api/file/` (réglable par `DS_FEDERATION_FILE_MOUNT_PATH`), sur l'hôte de
+  l'instance : `GET /api/file/:jeton/metadata` (JSON) puis `GET /api/file/:jeton/content` (corps brut).
+- Pas de multipart, pas de dépôt de fichier : l'instance qui reçoit une image vient chercher les fichiers annoncés
+  (B ne peut pas envoyer de fichier à A). L'envoi d'événements refuse tout corps autre que JSON (415). L'adresse de
+  récupération n'est jamais lue dans l'image : toujours l'hôte appairé.
+- Règles (`FilePolicy`) : JPEG, PNG, PDF, texte (`text/plain`, `text/csv`), 8 Mo au plus, extension cohérente,
+  contenu conforme (signature du fichier ; texte sans caractère de contrôle). Appliquées par l'instance qui sert
+  le fichier (413, 415, 422 avec code et message) et par celle qui le récupère.
+- Fichier hors règle : non recopié, l'événement est appliqué sans lui et la page Partage le signale.
+- Intégrité : métadonnées comparées à l'annonce signée de l'image (taille, MD5, type), puis contenu vérifié (taille,
+  SHA-256, MD5, type réel). Écart : fichier non gardé, nouvel essai automatique, puis événement refusé avec le motif.
+- 12 essais de plus (57 au total).
+
 ## 0.7.1 (DS amont du 2026-12-10)
 
 Aucune migration. Protocole inchangé (1.0).
