@@ -10,7 +10,7 @@ GIT
 PATH
   remote: vendor/ds_federation
   specs:
-    ds_federation (0.7.0)
+    ds_federation (0.7.1)
       jwt (>= 2.7, < 4)
       rails (>= 7.1)
 

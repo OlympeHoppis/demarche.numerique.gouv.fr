@@ -30,6 +30,16 @@ module FakeDs
       t.boolean :closed, default: false
       t.timestamps
     end
+    connection.create_table :contact_informations, force: true do |t|
+      t.bigint :groupe_instructeur_id, null: false
+      t.string :nom, null: false
+      t.string :email
+      t.string :contact_link
+      t.string :telephone
+      t.text :horaires
+      t.text :adresse
+      t.timestamps
+    end
     connection.create_table :dossiers, force: true do |t|
       t.bigint :revision_id
       t.bigint :user_id
@@ -75,6 +85,10 @@ end
 
 class GroupeInstructeur < ActiveRecord::Base
   belongs_to :procedure
+end
+
+class ContactInformation < ActiveRecord::Base
+  belongs_to :groupe_instructeur
 end
 
 class Procedure < ActiveRecord::Base

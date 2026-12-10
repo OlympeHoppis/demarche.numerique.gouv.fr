@@ -10,7 +10,8 @@ module DsFederation
       type name mode hint headers url_tiptap test_data_tiptap autocomplete_configuration
       authentication_method authentication_data digest last_response
     ].freeze
-    CONTACT_ATTRIBUTES = %w[nom email telephone horaires adresse].freeze
+    # contact_link : DS du 2026-12-10, un lien vers une page de contact peut remplacer l'e-mail.
+    CONTACT_ATTRIBUTES = %w[nom email contact_link telephone horaires adresse].freeze
     MESSAGE_ATTRIBUTES = %w[message_on_submit_by_usager json_body].freeze
 
     module_function
@@ -194,7 +195,8 @@ module DsFederation
         ::ContactInformation.where(groupe_instructeur_id: groupe.id).delete_all
       else
         contact = ::ContactInformation.find_or_initialize_by(groupe_instructeur_id: groupe.id)
-        contact.assign_attributes(data.slice(*CONTACT_ATTRIBUTES))
+        # Une instance sans la colonne contact_link ignore ce champ au lieu d'échouer.
+        contact.assign_attributes(data.slice(*(CONTACT_ATTRIBUTES & ::ContactInformation.column_names)))
         contact.save!(validate: false) if contact.changed?
       end
     end
