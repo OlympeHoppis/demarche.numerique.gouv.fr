@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API de fédération ds_federation
-  version: "1.0"
+  version: "1.1"
   summary: API REST entre deux instances Démarches Numériques qui partagent des démarches.
   description: |
     API exposée par la gem `ds_federation` sous le préfixe `DS_FEDERATION_MOUNT_PATH`
@@ -49,7 +49,7 @@ tags:
   - name: Appairage
   - name: Démarches partagées
   - name: Événements
-  - name: Pièces jointes
+  - name: Fichiers
 paths:
   /instance:
     get:
@@ -197,39 +197,121 @@ paths:
                     description: Dernier numéro émis par l'instance appelée pour cette démarche.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-  /blobs/{signed_id}:
+  /api/file/{token}/metadata:
+    servers:
+      - url: http://127.0.0.1:3000
+        description: Instance A locale (API des fichiers, hors du préfixe /api/federation)
+      - url: http://127.0.0.1:3001
+        description: Instance B locale
+      - url: "{base}"
+        variables:
+          base:
+            default: https://demarche.example.gouv.fr
     get:
-      tags: [Pièces jointes]
-      summary: Télécharge une pièce jointe référencée dans une image de dossier
+      tags: [Fichiers]
+      summary: Étape 1 — description d'un fichier annoncé dans une image
       description: |
-        `signed_id` vient du champ `attachments[].signed_id` d'une image de dossier ou de démarche (valable 30 jours depuis la 0.6.0, 7 jours avant).
-        Le fichier est envoyé en flux (`Content-Length` fourni) ; le récepteur refuse un corps plus gros que `byte_size`.
-        Le fichier doit appartenir à un champ ou un message d'un dossier d'une démarche partagée avec l'appelant.
-        Le récepteur vérifie l'empreinte MD5 (`checksum`) après téléchargement.
-      operationId: getBlob
+        Les fichiers ne sont **jamais poussés** d'une instance vers l'autre : une image de démarche ou de dossier
+        annonce chaque fichier (`attachments[]`, `files[]`) avec un jeton, et l'instance qui reçoit l'image vient
+        le chercher en deux appels : cette description, puis le contenu (`/content`). Aucun point d'accès de l'API
+        n'accepte de fichier en entrée, ni de corps `multipart/form-data`.
+
+        Règles (0.8.0) : JPEG, PNG, PDF et texte (`text/plain`, `text/csv`) seulement, **8 Mo** au plus,
+        extension cohérente avec le type, contenu conforme au type (signature du fichier, texte sans caractère de contrôle).
+        Le fichier doit appartenir à une démarche partagée avec l'appelant. Jeton valable 30 jours.
+
+        L'appelant compare la réponse à l'annonce reçue dans l'image (taille, MD5, type) avant de télécharger le contenu.
+      operationId: getFileMetadata
       parameters:
-        - name: signed_id
-          in: path
-          required: true
-          schema: { type: string }
+        - $ref: "#/components/parameters/FileToken"
+      responses:
+        "200":
+          description: Description du fichier
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileMetadata" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/FileNotFound" }
+        "413": { $ref: "#/components/responses/FileTooLarge" }
+        "415": { $ref: "#/components/responses/FileTypeNotAllowed" }
+        "422": { $ref: "#/components/responses/FileContentMismatch" }
+  /api/file/{token}/content:
+    servers:
+      - url: http://127.0.0.1:3000
+      - url: http://127.0.0.1:3001
+      - url: "{base}"
+        variables:
+          base:
+            default: https://demarche.example.gouv.fr
+    get:
+      tags: [Fichiers]
+      summary: Étape 2 — contenu du fichier, corps brut
+      description: |
+        Corps brut du fichier (pas de multipart), envoyé en flux, avec `Content-Length` et l'empreinte SHA-256
+        (`Repr-Digest`, RFC 9530, et `X-Content-SHA256` en hexadécimal). L'appelant interrompt la réception
+        au-delà de `byte_size`, puis vérifie la taille, le SHA-256, le MD5 et le type réel. Si le contenu ne
+        correspond pas, le fichier n'est pas gardé, un nouvel essai est fait plus tard, et le motif est affiché
+        (« empreinte SHA-256 du contenu reçu différente de celle annoncée », « 123 octets reçus au lieu de 456 »…).
+      operationId: getFileContent
+      parameters:
+        - $ref: "#/components/parameters/FileToken"
       responses:
         "200":
           description: Contenu du fichier
           headers:
-            Content-Disposition:
-              schema: { type: string, example: 'attachment; filename="facture.pdf"' }
+            Content-Length: { schema: { type: integer } }
+            Repr-Digest: { schema: { type: string, example: "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:" } }
+            X-Content-SHA256: { schema: { type: string, pattern: "^[0-9a-f]{64}$" } }
+            Content-Disposition: { schema: { type: string, example: 'attachment; filename="facture.pdf"' } }
           content:
-            application/octet-stream:
-              schema: { type: string, format: binary }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+            text/plain: { schema: { type: string, format: binary } }
+            text/csv: { schema: { type: string, format: binary } }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "404": { $ref: "#/components/responses/FileNotFound" }
+        "413": { $ref: "#/components/responses/FileTooLarge" }
+        "415": { $ref: "#/components/responses/FileTypeNotAllowed" }
+        "422": { $ref: "#/components/responses/FileContentMismatch" }
 components:
   securitySchemes:
     instanceJwt:
       type: http
       scheme: bearer
       bearerFormat: JWT ES256 (iss, aud, iat, exp, jti, htm, htu, bdh)
+  parameters:
+    FileToken:
+      name: token
+      in: path
+      required: true
+      description: Jeton du fichier (champ `signed_id` de l'annonce), encodé pour l'URL.
+      schema: { type: string }
   responses:
+    FileNotFound:
+      description: Jeton invalide ou expiré, ou fichier n'appartenant à aucune démarche partagée avec l'appelant.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: file_not_found, detail: fichier inconnu ou jeton expiré }
+    FileTooLarge:
+      description: Fichier de plus de 8 Mo.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: file_too_large, detail: "scan.pdf : 9,4 Mo, au-delà de la limite de 8,0 Mo" }
+    FileTypeNotAllowed:
+      description: Type non autorisé (`file_type_not_allowed`), extension incohérente (`file_extension_mismatch`) ou fichier vide (`file_empty`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: file_type_not_allowed, detail: "lettre.docx : type application/msword non autorisé (acceptés : JPEG, PNG, PDF, texte)" }
+    FileContentMismatch:
+      description: Le contenu stocké ne correspond pas au type annoncé.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: file_content_mismatch, detail: "faux.pdf : le contenu ne correspond pas au type annoncé (PDF)" }
     Unauthorized:
       description: Jeton absent, expiré, mal signé, instance inconnue ou non approuvée, ou jeton ne correspondant pas à la requête.
       content:
@@ -250,7 +332,7 @@ components:
       required: [error]
       properties:
         error: { type: string, example: unauthorized }
-        detail: { type: string }
+        detail: { type: string, description: Message lisible (en français) }
     InstanceIdentity:
       type: object
       required: [instance_id, api_url, protocol_version, jwks]
@@ -258,7 +340,7 @@ components:
         instance_id: { type: string, example: instance-a.local }
         api_url: { type: string, format: uri, example: http://127.0.0.1:3000/api/federation }
         protocol_version: { type: string, example: "1.0" }
-        gem_version: { type: string, example: 0.7.0 }
+        gem_version: { type: string, example: 0.8.0 }
         jwks:
           type: object
           properties:
@@ -487,11 +569,21 @@ components:
       type: array
       description: Lignes copiées telles qu'en base (sans id ni procedure_id ; "_id" = id d'origine).
       items: { type: object, additionalProperties: true }
+    FileMetadata:
+      type: object
+      required: [filename, content_type, byte_size, checksum_md5, sha256]
+      properties:
+        filename: { type: string, example: facture.pdf }
+        content_type: { type: string, enum: [image/jpeg, image/png, application/pdf, text/plain, text/csv] }
+        byte_size: { type: integer, maximum: 8388608 }
+        checksum_md5: { type: string, description: MD5 en base64 (identique au champ checksum de l'annonce) }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        content_url: { type: string, example: /api/file/eyJf…/content }
     Attachment:
       type: object
       properties:
         name: { type: string, example: piece_justificative_file }
-        signed_id: { type: string, description: "À passer à GET /blobs/{signed_id}" }
+        signed_id: { type: string, description: "Jeton à passer à GET /api/file/{token}/metadata puis /content" }
         filename: { type: string }
         content_type: { type: string }
         byte_size: { type: integer }

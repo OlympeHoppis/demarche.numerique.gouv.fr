@@ -29,6 +29,16 @@
       <li>Dernier événement reçu : n° <%= @shared.inbox_events.maximum(:sequence) || "aucun" %></li>
     </ul>
 
+    <% if @file_notes.any? %>
+      <div class="fr-alert fr-alert--warning fr-mt-3w">
+        <h2 class="fr-alert__title">Fichiers non recopiés</h2>
+        <p>Seuls les fichiers JPEG, PNG, PDF et texte de 8 Mo au plus sont échangés entre les instances.</p>
+        <ul>
+          <% @file_notes.each do |e| %><li>Réception n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.rejection_reason %></li><% end %>
+        </ul>
+      </div>
+    <% end %>
+
     <% if @failed.any? || @rejected.any? %>
       <div class="fr-alert fr-alert--error fr-mt-3w">
         <h2 class="fr-alert__title">Erreurs de synchronisation</h2>

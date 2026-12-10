@@ -15,6 +15,11 @@ module DsFederation
 
       # Réception d'un lot d'événements.
       def create
+        # Les événements sont du JSON ; aucun fichier n'est accepté ici (ni ailleurs dans l'API).
+        unless request.media_type == "application/json"
+          return render json: { error: "unsupported_media_type", detail: "corps JSON attendu" }, status: :unsupported_media_type
+        end
+
         events = params.require(:events)
         unless events.is_a?(Array) && events.all? { _1.is_a?(ActionController::Parameters) }
           return render json: { error: "bad_request", detail: "events doit être une liste d'objets" }, status: :bad_request

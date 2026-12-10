@@ -50,6 +50,16 @@ Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à o
     d'origine l'emporte. L'image écartée de la réplique ne laisse que ses nouveaux messages et avis.
   - La clôture, la dépublication et la réouverture ne partent plus que de l'instance d'origine.
 
+- 0.8.0 : API des fichiers revue (règles du 2026-12-10).
+  - Tous les points d'accès des fichiers sous `/api/file/` (`DS_FEDERATION_FILE_MOUNT_PATH`), en deux appels :
+    métadonnées (JSON), puis contenu (corps brut, sans multipart).
+  - Aucun fichier n'est poussé : l'instance qui reçoit une image vient chercher ses fichiers. B ne peut rien
+    envoyer à A ; A récupère chez B ce que B annonce. Aucun point d'accès n'accepte de fichier en entrée.
+  - Seuls les fichiers JPEG, PNG, PDF et texte de 8 Mo au plus sont échangés. Les autres (Word, tableur, ZIP…)
+    restent sur l'instance où ils ont été déposés et sont listés sur la page Partage de l'autre instance.
+  - Intégrité : taille, MD5, SHA-256 et type réel du contenu vérifiés ; en cas d'écart, nouvel essai puis motif affiché.
+  - Protocole 1.1 : les deux instances doivent passer en 0.8.0 ensemble (l'ancien `/api/federation/blobs` est retiré).
+
 Volontairement non synchronisés : modifications faites sur la réplique de la démarche, liste des experts et rattachement des instructeurs aux groupes (propres à chaque instance), suivi des dossiers par les instructeurs. Partage d'une démarche ayant déjà des dossiers et arrêt du partage : lot suivant.
 
 ## Dossiers (lot 3a)
@@ -61,7 +71,7 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 
 - Les usagers absents de l'instance réceptrice y sont créés sans mot de passe utilisable.
 - Seuls les champs validés (flux `main`) sont recopiés ; une modification en cours non soumise reste locale.
-- Les pièces jointes sont téléchargées depuis l'instance d'origine (`GET /blobs/:signed_id`), vérifiées par
+- Les pièces jointes sont récupérées sur l'instance d'origine (`GET /api/file/:jeton/metadata` puis `/content`), vérifiées par
   leur empreinte, et réutilisées si elles n'ont pas changé.
 - Un événement refusé suspend la démarche ; après correction : `bin/rails 'ds_federation:retry[<shared_id>]'`.
 - Messagerie : chaque message reçoit un identifiant partagé ; l'instance réceptrice ajoute les messages
@@ -192,7 +202,8 @@ bin/rails 'ds_federation:instances:ping[instance-b.local]'
 | `GET /instance` | aucune | Identifiant, version du protocole, clés publiques (JWKS) |
 | `POST /ping` | jeton signé | Test d'appairage |
 | `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
-| `GET /blobs/:signed_id` | jeton signé | Téléchargement d'une pièce jointe d'un dossier partagé |
+| `GET /api/file/:jeton/metadata` | jeton signé | Fichiers, étape 1 : description et empreintes (hors préfixe `/api/federation`) |
+| `GET /api/file/:jeton/content` | jeton signé | Fichiers, étape 2 : contenu brut |
 | `POST /shared_procedures/:shared_id/events` | jeton signé | Réception d'un lot d'événements (100 au plus) |
 | `GET /shared_procedures/:shared_id/events?after=N` | jeton signé | Rattrapage : événements émis après la séquence N |
 

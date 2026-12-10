@@ -5,6 +5,8 @@ module DsFederation
   # n'émettent alors aucun événement (pas de boucle A -> B -> A).
   class Current < ActiveSupport::CurrentAttributes
     attribute :applying
+    # Fichiers non recopiés pendant l'application d'un événement (refusés par FilePolicy).
+    attribute :file_notes
 
     def self.applying?
       !!applying
