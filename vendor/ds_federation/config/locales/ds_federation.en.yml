@@ -1,0 +1,10 @@
+en:
+  activerecord:
+    errors:
+      messages:
+        ds_federation_file_type_not_allowed: "“%{filename}” is not accepted for this procedure: allowed formats are JPEG, PNG, PDF or text"
+        ds_federation_file_extension_mismatch: "“%{filename}”: the extension %{extension} does not match the file type (%{type})"
+        ds_federation_file_too_large: "“%{filename}” is %{size}, over the %{max} limit for this procedure"
+        ds_federation_file_empty: "“%{filename}” is empty"
+        ds_federation_file_content_mismatch: "“%{filename}”: the file content does not match its type (%{type})"
+        ds_federation_file_not_found: "“%{filename}” cannot be found, please upload it again"

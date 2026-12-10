@@ -39,6 +39,8 @@ module DsFederation
     # Points d'accroche sur le code de Démarches Numériques (voir lib/ds_federation/hooks.rb).
     config.to_prepare do
       DsFederation::Hooks.install! if DsFederation.enabled?
+      # Fichiers déposés dans l'interface pour une démarche partagée (voir UploadPolicy).
+      DsFederation::UploadPolicy.install! if DsFederation.enabled?
       # Indépendant du partage : s'applique même si la fédération est désactivée.
       DsFederation::TypeChampMasking.install!
     end

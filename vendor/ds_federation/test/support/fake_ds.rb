@@ -5,6 +5,13 @@
 module FakeDs
   module_function
 
+  # Pièces jointes : déclarables seulement une fois ActiveStorage chargé (après initialize!).
+  def declare_attachments!
+    ::Dossier.has_one_attached :justificatif_motivation
+    ::Commentaire.has_many_attached :piece_jointe
+    ::Champs::PieceJustificativeChamp.has_many_attached :piece_justificative_file
+  end
+
   def create_schema!(connection)
     connection.create_table :users, force: true do |t|
       t.string :email, null: false
@@ -105,6 +112,8 @@ class Dossier < ActiveRecord::Base
   belongs_to :groupe_instructeur, optional: true
   has_many :commentaires
 
+  def procedure = revision.procedure
+
   def brouillon? = state == "brouillon"
 
   # Équivalent de DossierWebhookEventsConcern#emit_webhook_event.
@@ -117,4 +126,42 @@ end
 
 class Commentaire < ActiveRecord::Base
   belongs_to :dossier
+end
+
+# Champ pièce justificative (DS : STI sur champs, ici classe à part sur la même table).
+module Champs
+  class PieceJustificativeChamp < ActiveRecord::Base
+    self.table_name = "champs"
+    self.inheritance_column = :_sti_disabled
+    belongs_to :dossier
+
+    def allowed_content_types = %w[image/jpeg image/png application/pdf application/zip]
+  end
+end
+
+# Équivalent réduit de Attachment::Validation (indications des champs de dépôt de fichier).
+module Attachment
+  class Validation
+    def self.extensions_for(content_types)
+      content_types.flat_map { |ct| Array(Rack::Mime::MIME_TYPES.select { |_ext, type| type == ct }.keys.map { _1.delete_prefix(".") }) }.uniq
+    end
+
+    attr_reader :attached_file
+
+    def initialize(attached_file:)
+      @attached_file = attached_file
+    end
+
+    def record = attached_file.record
+    def champ = (record if record.is_a?(Champs::PieceJustificativeChamp))
+    def max_file_size = 200 * 1024 * 1024
+    def accept_attribute = content_types_with_extensions(champ ? champ.allowed_content_types : %w[image/jpeg application/zip])
+    def allowed_extensions = self.class.extensions_for(champ ? champ.allowed_content_types : %w[image/jpeg application/zip])
+
+    private
+
+    def has_content_type_validator? = true
+    def content_type_validator_list = %w[image/jpeg application/zip]
+    def content_types_with_extensions(types) = (types + self.class.extensions_for(types).map { ".#{_1}" }).join(", ")
+  end
 end

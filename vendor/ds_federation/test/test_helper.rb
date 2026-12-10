@@ -46,6 +46,8 @@ module Dummy
   end
 end
 Rails.application.initialize!
+FakeDs.declare_attachments!
+DsFederation::UploadPolicy.install! # rejoué : les pièces jointes n'existaient pas encore au premier passage
 
 ActiveRecord::Migration.verbose = false
 conn = ActiveRecord::Base.connection
