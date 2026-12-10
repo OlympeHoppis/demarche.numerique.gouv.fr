@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.7.1 (DS amont du 2026-12-10)
+
+Aucune migration. Protocole inchangé (1.0).
+
+- Coordonnées des groupes : le lien de contact (`contact_link`), que DS accepte désormais à la place de l'e-mail,
+  est recopié. Avant, une coordonnée sans e-mail arrivait vide sur l'autre instance. Une instance plus ancienne,
+  sans cette colonne, l'ignore.
+- Vérifié contre l'amont du 2026-12-10 : arbre des champs (`type_de_champ_tree`, suppression de
+  `procedure_revision_types_de_champ`), noms anglais des événements webhook, `Blob#signed_id`, inflections,
+  transitions AASM des démarches : rien d'autre à adapter.
+
 ## 0.7.0 (règles du 2026-12-10)
 
 Aucune migration. Compatible avec une instance en 0.6.0 ou 0.5.0 (les images sans identifiant d'état sont appliquées comme avant).
