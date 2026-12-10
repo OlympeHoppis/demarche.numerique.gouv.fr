@@ -1,0 +1,64 @@
+# Journal des versions
+
+## 0.7.0 (règles du 2026-12-10)
+
+Aucune migration. Compatible avec une instance en 0.6.0 ou 0.5.0 (les images sans identifiant d'état sont appliquées comme avant).
+
+- **Réplique en consultation** : un intergiciel (`ReplicaGuard`) refuse les requêtes d'écriture (POST, PATCH, PUT, DELETE)
+  sur `/admin/procedures/<id>/…` quand la démarche est une réplique, avec un message et un retour à la page précédente
+  (403 en JSON). Exceptions par défaut : instructeurs des groupes, réaffectation, experts, exports, archives
+  (`DS_FEDERATION_REPLICA_ADMIN_ALLOWED`). Aucune modification du code de DS.
+- **Conflits** : chaque image de dossier porte `state_id` et `base_state_id`. La réplique applique toujours les images
+  de l'origine ; l'origine écarte une image de la réplique faite sur un état dépassé, en gardant ses nouveaux messages
+  et avis. Nombre de conflits et date du dernier dans `shared_records.version_vector`.
+- Clôture, dépublication et réouverture envoyées par l'instance d'origine seulement.
+- 8 essais de plus (45 au total).
+
+## 0.6.0 (revue de code)
+
+Aucune migration, aucune nouvelle variable obligatoire. Protocole inchangé (1.0) : compatible avec une instance en 0.5.0.
+
+### Sécurité
+- Les identifiants partagés reçus (dossier, message, avis, demande de correction) ne peuvent désigner que des objets
+  de la démarche partagée concernée, et du bon type. Avant, une image pouvait viser un dossier ou un message
+  d'une autre démarche.
+- Contrôles des données reçues : type de champ limité aux classes `Champs::…`, état de dossier connu de DS,
+  identifiants d'établissement ignorés, lot d'événements mal formé refusé (400).
+- Anti-rejeu : chaque jeton (`jti`) n'est accepté qu'une fois.
+- Un fichier local n'est réutilisé sans téléchargement que s'il a été reçu de la même instance (empêche de se faire
+  rattacher, puis de télécharger, un fichier que l'on ne possède pas).
+- Appairage en `http://` refusé en production sauf `DS_FEDERATION_ALLOW_HTTP=true` ; avertissement dans `status` et
+  sur la page Partage pour une liaison non chiffrée.
+- Retrait des anciens jetons de pièces jointes des versions 0.3.0–0.3.1.
+
+### Fiabilité
+- Réception : une panne passagère (partenaire injoignable pendant un téléchargement) ne suspend plus la démarche :
+  nouvel essai automatique, délais croissants. Les erreurs définitives suspendent comme avant.
+- Application et changement de statut d'un événement validés ensemble (pas de double application après un arrêt).
+- Envoi : plus de boucle sans fin quand le partenaire attend un événement refusé ; envoi suspendu et signalé.
+- Les jobs d'envoi et d'application revérifient la file après avoir rendu leur verrou (un événement arrivé pendant
+  un traitement n'attend plus le suivant).
+- Un ancien événement renvoyé est reconnu comme doublon (et non comme un trou de séquence).
+- Les images sont construites après la réservation de leur numéro : deux modifications simultanées partent dans l'ordre.
+- Jetons de pièces jointes valables 30 jours (au lieu de 7) : un événement resté en attente pendant une panne reste applicable.
+
+### Performances
+- Image de dossier : pièces jointes, zones de carte, établissements, identifiants partagés lus en une requête pour tout
+  le dossier (et non plus une ou plusieurs par champ ou par message).
+- Une image de dossier identique à la dernière envoyée n'est pas renvoyée (une décision déclenchait 3 ou 4 envois
+  identiques : événement, attestation, justificatif…). `resync_dossiers` force l'envoi.
+- Même chose pour les modifications de paramétrage de la démarche (`procedure.updated`).
+- Lots d'envoi limités aussi en taille (`DS_FEDERATION_MAX_BATCH_BYTES`, 5 Mo) ; 413 du serveur web : renvoi un par un.
+- Pièces jointes envoyées et reçues en flux (plus de fichier entier en mémoire), taille vérifiée pendant la réception.
+- Existence des tables lue dans le cache de schéma ; `last_seen_at` écrit au plus une fois par minute.
+
+### Exploitation
+- `bin/rails ds_federation:deliver_pending` : relance les envois et applications en attente (à planifier).
+- `bin/rails 'ds_federation:purge[90]'` : purge des journaux, en gardant ce qui sert à la numérotation et à la comparaison.
+- `status` affiche les files d'attente et les erreurs.
+
+### Code
+- Comptes (usagers, instructeurs, experts, administrateurs) regroupés dans `Accounts` ; verrou dans `AdvisoryLock` ;
+  lecture JSON et empreintes dans `JsonValue` ; identifiants partagés dans `SharedRecord.for!` / `ids_for!` / `lookup`.
+- Textes périmés corrigés (page Partage, README) ; documentation OpenAPI corrigée (`bdh` est en hexadécimal).
+- Banc d'essai automatisé dans `test/` (37 essais).

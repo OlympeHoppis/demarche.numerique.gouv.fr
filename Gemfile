@@ -109,6 +109,9 @@ gem 'yabeda-sidekiq'
 gem 'zip_kit'
 gem 'zxcvbn'
 
+# Démarches partagées entre instances (gem locale, sans modification du code de DS)
+gem 'ds_federation', path: 'vendor/ds_federation'
+
 group :test do
   gem 'capybara' # Integration testing
   gem 'capybara-email' # Access emails during integration tests

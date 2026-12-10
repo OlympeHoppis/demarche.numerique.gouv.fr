@@ -7,6 +7,13 @@ GIT
       json (>= 2.5)
       sidekiq (>= 7.0, < 9)
 
+PATH
+  remote: vendor/ds_federation
+  specs:
+    ds_federation (0.7.0)
+      jwt (>= 2.7, < 4)
+      rails (>= 7.1)
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -968,6 +975,7 @@ DEPENDENCIES
   discard
   dotenv-rails
   dry-monads
+  ds_federation!
   factory_bot
   faraday-jwt
   flipper

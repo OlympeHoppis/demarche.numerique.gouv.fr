@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+module DsFederation
+  # Tout se règle par variables d'environnement, pour n'avoir aucun fichier
+  # à ajouter dans l'application hôte.
+  class Configuration
+    # Chemins (après /admin/procedures/<id>) encore modifiables par un administrateur sur une réplique :
+    # instructeurs des groupes et réaffectation de dossiers, experts, exports et archives (consultation).
+    DEFAULT_REPLICA_ADMIN_ALLOWED = [
+      %q{\A/groupe_instructeurs/\d+/(add_instructeurs|remove_instructeur|reaffecter)\z},
+      %q{\A/groupe_instructeurs/(add_instructeur_to_all_groupes|remove_instructeur_from_all_groupes)\z},
+      %q{\A/experts(/\d+)?\z},
+      %q{\A/exports/download\z},
+      %q{\A/archives\z},
+    ].join(",").freeze
+
+    attr_accessor :enabled, :instance_id, :api_url, :private_key_pem,
+      :mount_path, :queue_name, :admin_parent_controller, :token_ttl, :clock_skew, :max_batch_size, :http_timeout,
+      :hidden_type_champs, :max_batch_bytes, :allow_http, :replica_admin_allowed
+
+    def initialize
+      @enabled = ENV.fetch("DS_FEDERATION_ENABLED", "false") == "true"
+      @instance_id = ENV["DS_FEDERATION_INSTANCE_ID"]
+      @api_url = ENV["DS_FEDERATION_API_URL"]
+      # Les fichiers .env ne gèrent pas toujours les retours à la ligne : on accepte "\n" littéraux.
+      @private_key_pem = ENV["DS_FEDERATION_PRIVATE_KEY"]&.gsub("\\n", "\n")
+      @mount_path = ENV.fetch("DS_FEDERATION_MOUNT_PATH", "/api/federation")
+      @queue_name = ENV.fetch("DS_FEDERATION_QUEUE", "default") # file déjà écoutée par Sidekiq dans Démarches Numériques
+      # Contrôleur dont hérite la page « Partage » : il fournit l'authentification
+      # de l'administrateur, la mise en page et retrieve_procedure.
+      @admin_parent_controller = ENV.fetch("DS_FEDERATION_ADMIN_PARENT_CONTROLLER", "Administrateurs::AdministrateurController")
+      # Types ou catégories de champ retirés du menu de l'éditeur (voir TypeChampMasking).
+      @hidden_type_champs = ENV.fetch("DS_FEDERATION_HIDDEN_TYPE_CHAMPS", "france_connect,rna,rnf,annuaire_education,epci")
+        .split(",").map(&:strip).reject(&:empty?)
+      @token_ttl = 5 * 60
+      @clock_skew = 30
+      @max_batch_size = 100
+      # Taille maximale d'un envoi d'événements (images de dossiers volumineuses) : 5 Mo par défaut.
+      # Le serveur web de l'instance partenaire doit accepter des corps au moins aussi gros.
+      @max_batch_bytes = ENV.fetch("DS_FEDERATION_MAX_BATCH_BYTES", 5 * 1024 * 1024).to_i
+      # Appairage d'une instance en http:// (sans chiffrement) : refusé en production sauf si autorisé.
+      @allow_http = ENV["DS_FEDERATION_ALLOW_HTTP"] == "true"
+      # Écritures encore permises aux administrateurs sur une réplique (voir ReplicaGuard) :
+      # instructeurs des groupes et experts, propres à chaque instance.
+      allowed = ENV.fetch("DS_FEDERATION_REPLICA_ADMIN_ALLOWED", DEFAULT_REPLICA_ADMIN_ALLOWED)
+      @replica_admin_allowed = allowed == "none" ? [] : allowed.split(",").map(&:strip).reject(&:empty?).map { Regexp.new(_1) }
+      @http_timeout = 10
+    end
+
+    def http_allowed?
+      allow_http || !(defined?(Rails) && Rails.env.production?)
+    end
+
+    def validate!
+      missing = []
+      missing << "DS_FEDERATION_INSTANCE_ID" if instance_id.blank?
+      missing << "DS_FEDERATION_API_URL" if api_url.blank?
+      missing << "DS_FEDERATION_PRIVATE_KEY" if private_key_pem.blank?
+      raise Error, "Variables manquantes : #{missing.join(', ')}" if missing.any?
+    end
+  end
+end

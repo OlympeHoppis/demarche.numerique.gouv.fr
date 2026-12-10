@@ -1,0 +1,253 @@
+# ds_federation
+
+Gem Rails (engine) qui ajoute à Démarches Numériques les **démarches partagées** entre deux instances,
+sans modifier le code de l'application. Spécification : voir le document « Démarches partagées entre instances ».
+
+**Version 0.7.0 = lots 1 à 5 + revue de code + règles du 10 décembre** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
+
+Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
+
+- Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
+- Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
+  propagation des publications et des modifications de la démarche.
+
+- Lot 3a (dossiers) : un dossier déposé sur l'une des instances apparaît sur l'autre, avec son demandeur,
+  ses champs, ses annotations privées, ses pièces jointes et ses zones de carte. Ses changements d'état
+  (passage en instruction, acceptation, refus, classement sans suite, retour en construction) et sa
+  motivation sont recopiés dans les deux sens.
+
+- 0.3.1 : messagerie (messages et leurs pièces jointes, suppressions) et historique des décisions
+  (traitements) recopiés dans les deux sens ; date d'expiration recalculée sur la copie.
+
+- 0.3.3 : clôture, dépublication et réouverture d'une démarche reproduites sur l'autre instance, quel que
+  soit le côté. Motif et précisions recopiés ; les e-mails de clôture aux usagers restent à envoyer depuis une seule instance.
+
+- 0.4.0 (lot 4) :
+  - avis d'experts (demande, réponse, pièces jointes, rappel, révocation) dans les deux sens ; l'expert est
+    rattaché à la démarche sur l'instance qui reçoit (compte créé au besoin, sans mot de passe utilisable) ;
+  - annotations privées envoyées dès leur enregistrement, même sans autre action sur le dossier ;
+  - étiquettes du dossier (rapprochées par leur nom), archivage, corbeille, transfert à un autre usager,
+    demandes de correction et attentes de réponse ;
+  - justificatif de décision et attestation PDF (celle de l'instance qui a décidé, sans régénération) ;
+  - démarche : étiquettes, modèles d'e-mails, modèles d'attestation (avec logo et signature), logo, notice
+    et délibération, envoyés par l'instance d'origine.
+- Lot 5 (paramètres de la démarche) : date de clôture automatique, notification des usagers à la clôture,
+  affichage du délai d'instruction, modification des dossiers par les instructeurs, zones (rapprochées
+  par acronyme), étiquettes de catégorie, message affiché après le dépôt, référentiels externes des champs
+  (lignes comprises ; valeurs des listes déroulantes retraduites), coordonnées des groupes d'instructeurs.
+
+- 0.6.0 (revue de code) : contrôles renforcés sur ce que l'instance partenaire envoie, anti-rejeu des jetons,
+  nouveaux essais automatiques en cas de panne passagère, pièces jointes transférées en flux, images de dossier
+  construites en quelques requêtes et non renvoyées si elles n'ont pas changé, tâches d'exploitation
+  (`deliver_pending`, `purge`), banc d'essai automatisé. Protocole inchangé : une 0.6.0 dialogue avec une 0.5.0.
+
+- 0.7.0 : règles décidées le 2026-12-10.
+  - **Réplique en consultation** : sur l'instance qui reçoit la démarche, toute modification de la démarche par un
+    administrateur est refusée (paramétrage, formulaire, modèles, groupes, publication, clôture, réouverture, clonage).
+    Restent possibles : instructeurs des groupes et réaffectation de dossiers, experts, exports et archives
+    (réglable par `DS_FEDERATION_REPLICA_ADMIN_ALLOWED`, `none` = aucune exception).
+  - **Conflits** : si un même dossier est modifié en même temps sur les deux instances, la version de l'instance
+    d'origine l'emporte. L'image écartée de la réplique ne laisse que ses nouveaux messages et avis.
+  - La clôture, la dépublication et la réouverture ne partent plus que de l'instance d'origine.
+
+Volontairement non synchronisés : modifications faites sur la réplique de la démarche, liste des experts et rattachement des instructeurs aux groupes (propres à chaque instance), suivi des dossiers par les instructeurs. Partage d'une démarche ayant déjà des dossiers et arrêt du partage : lot suivant.
+
+## Dossiers (lot 3a)
+
+La gem suit les événements métier des dossiers (`Dossier#emit_webhook_event` : dépôt, modification,
+passage en instruction, décisions…). À chacun, l'instance où l'action a eu lieu envoie une image complète
+du dossier. L'autre instance la recopie **sans rejouer la transition** : aucun e-mail n'est envoyé et
+aucune attestation n'est générée sur la copie, l'instance d'origine de l'action s'en charge.
+
+- Les usagers absents de l'instance réceptrice y sont créés sans mot de passe utilisable.
+- Seuls les champs validés (flux `main`) sont recopiés ; une modification en cours non soumise reste locale.
+- Les pièces jointes sont téléchargées depuis l'instance d'origine (`GET /blobs/:signed_id`), vérifiées par
+  leur empreinte, et réutilisées si elles n'ont pas changé.
+- Un événement refusé suspend la démarche ; après correction : `bin/rails 'ds_federation:retry[<shared_id>]'`.
+- Messagerie : chaque message reçoit un identifiant partagé ; l'instance réceptrice ajoute les messages
+  inconnus et met à jour les autres, sans e-mail. Un instructeur inconnu de l'instance réceptrice y est
+  créé (compte sans mot de passe utilisable) pour que son message reste attribué à l'administration.
+- Pour renvoyer tous les dossiers déposés d'une démarche (après une mise à jour de la gem) :
+  `bin/rails 'ds_federation:resync_dossiers[<shared_id>]'`.
+
+## Partager une démarche (lot 2)
+
+1. Appairer les deux instances (voir plus bas).
+2. Se connecter en administrateur sur l'instance A et ouvrir `/admin/procedures/<id>/partage`.
+3. Choisir l'instance B et cliquer sur « Partager cette démarche ».
+
+L'instance B crée alors une copie de la démarche : attributs, service, formulaire et annotations privées
+(avec les mêmes `stable_id`, donc les mêmes conditions et règles de routage), groupes instructeurs,
+état de publication et adresse. Les administrateurs absents de B y sont créés sans mot de passe utilisable :
+ils s'y connectent en réinitialisant leur mot de passe.
+
+Ensuite, chaque publication (`publish_or_reopen!`, `publish_revision!`) et chaque modification d'un attribut
+synchronisé sur A est envoyée à B, qui l'applique dans l'ordre.
+
+Limites :
+
+- seule l'instance d'origine diffuse le paramétrage ; sur la réplique, l'administration de la démarche est en
+  consultation (0.7.0). Non couvert : les modifications faites par l'API GraphQL de DS avec un jeton administrateur ;
+- les instructeurs ne sont pas recopiés : chaque instance gère les siens (l'administrateur instruit le groupe
+  par défaut s'il est vide) ;
+- une démarche ayant déjà des dossiers déposés ne peut pas être partagée ;
+- si l'adresse de la démarche est déjà prise sur B, la réplique est publiée sous `<adresse>-partagee` ;
+- un dossier modifié au même moment sur les deux instances : la version de l'instance d'origine l'emporte (0.7.0) ;
+  les nouveaux messages et avis de la réplique sont gardés, ses autres changements sont perdus.
+
+En cas d'erreur, la page « Partage » affiche les événements refusés. Un événement refusé suspend
+l'application des suivants pour cette démarche.
+
+## Ce que la gem change dans Démarches Numériques
+
+- **Gemfile** : une ligne. C'est la seule modification du code.
+- **Base de données** : 5 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
+- **Routes** : l'API est montée automatiquement sous `/api/federation`, uniquement si `DS_FEDERATION_ENABLED=true`.
+- **Jobs** : file Sidekiq `default` (déjà écoutée par Démarches Numériques).
+
+Si `DS_FEDERATION_ENABLED` n'est pas à `true`, la gem ne monte aucune route et ne pose aucun point d'accroche.
+
+Variables facultatives (0.6.0) :
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `DS_FEDERATION_MAX_BATCH_BYTES` | `5242880` (5 Mo) | Taille maximale d'un envoi d'événements |
+| `DS_FEDERATION_ALLOW_HTTP` | `false` | Autorise l'appairage en `http://` en production (essais seulement) |
+| `DS_FEDERATION_REPLICA_ADMIN_ALLOWED` | instructeurs, experts, exports | Écritures permises sur une réplique (expressions régulières sur le chemin après `/admin/procedures/<id>`, séparées par des virgules ; `none` = aucune) |
+
+## Exploitation (0.6.0)
+
+- **Serveur web** : les envois d'événements contiennent des images de dossiers. Sur chaque instance, autoriser des corps
+  d'au moins 5 Mo sur `/api/federation` (nginx : `client_max_body_size 10m;` dans le bloc concerné). Si le serveur répond
+  quand même 413, l'émetteur renvoie les événements un par un.
+- **Tâches planifiées** (cron, par exemple) :
+
+```bash
+# Toutes les heures : relance les envois et applications en attente (après une longue panne du partenaire)
+bin/rails ds_federation:deliver_pending
+# Chaque nuit : supprime les événements envoyés/appliqués depuis plus de 90 jours
+bin/rails 'ds_federation:purge[90]'
+```
+
+- `bin/rails ds_federation:status` affiche aussi le nombre d'événements en attente, en échec et refusés.
+- Panne passagère à la réception (instance d'origine injoignable pendant le téléchargement d'une pièce jointe) :
+  l'événement reste en attente et l'application reprend seule, avec des délais croissants (environ une semaine).
+  Une erreur définitive suspend toujours la démarche jusqu'à `ds_federation:retry`.
+
+## Installation
+
+Placez le dossier `ds_federation` à côté du dossier de Démarches Numériques, puis, dans Démarches Numériques :
+
+```bash
+# 1. Ajouter la gem au Gemfile
+echo 'gem "ds_federation", path: "../ds_federation"' >> Gemfile
+bundle install
+
+# 2. Copier et lancer la migration
+bin/rails ds_federation:install:migrations
+bin/rails db:migrate
+
+# 3. Générer la clé de signature de l'instance
+bin/rails ds_federation:keys:generate
+```
+
+Ajoutez ensuite à votre fichier `.env` :
+
+```bash
+DS_FEDERATION_ENABLED=true
+DS_FEDERATION_INSTANCE_ID=instance-a.local                          # identifiant unique, par ex. le nom de domaine
+DS_FEDERATION_API_URL=http://localhost:3000/api/federation          # URL publique de l'API de cette instance
+DS_FEDERATION_PRIVATE_KEY="-----BEGIN EC PRIVATE KEY-----\n...\n-----END EC PRIVATE KEY-----"   # ligne donnée par keys:generate
+```
+
+Redémarrez le serveur, puis vérifiez :
+
+```bash
+bin/rails ds_federation:status
+curl http://localhost:3000/api/federation/instance
+```
+
+## Appairer deux instances
+
+L'appairage est manuel et se fait **des deux côtés**.
+
+```bash
+# Sur A
+bin/rails 'ds_federation:instances:add[https://instance-b/api/federation]'
+bin/rails 'ds_federation:instances:approve[instance-b.local]'
+
+# Sur B
+bin/rails 'ds_federation:instances:add[https://instance-a/api/federation]'
+bin/rails 'ds_federation:instances:approve[instance-a.local]'
+
+# Test de bout en bout, depuis A
+bin/rails 'ds_federation:instances:ping[instance-b.local]'
+# => HTTP 200 {"pong":true,"instance_id":"instance-b.local","you_are":"instance-a.local",...}
+```
+
+## API (préfixe `/api/federation`)
+
+| Méthode et chemin | Authentification | Rôle |
+| --- | --- | --- |
+| `GET /instance` | aucune | Identifiant, version du protocole, clés publiques (JWKS) |
+| `POST /ping` | jeton signé | Test d'appairage |
+| `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
+| `GET /blobs/:signed_id` | jeton signé | Téléchargement d'une pièce jointe d'un dossier partagé |
+| `POST /shared_procedures/:shared_id/events` | jeton signé | Réception d'un lot d'événements (100 au plus) |
+| `GET /shared_procedures/:shared_id/events?after=N` | jeton signé | Rattrapage : événements émis après la séquence N |
+
+Chaque requête authentifiée porte `Authorization: Bearer <JWT ES256>` signé par l'instance émettrice,
+valable 5 minutes, lié à la méthode, au chemin et à l'empreinte SHA-256 du corps (claims `htm`, `htu`, `bdh`).
+
+Réponses de `POST .../events` : pour chaque événement `accepted`, `duplicate` ou `rejected` ;
+HTTP 409 avec `expected_sequence` si un trou de séquence est détecté.
+
+## Essais automatisés (0.6.0)
+
+Le dossier `test/` contient un banc d'essai autonome : une application Rails minimale, PostgreSQL et un faux schéma
+de Démarches Numériques (seulement les tables utiles aux dossiers). Il vérifie l'authentification, la réception,
+l'envoi, l'application, la recopie des dossiers et les contrôles de sécurité. Il ne remplace pas les essais dans le vrai
+Démarches Numériques.
+
+```bash
+cd vendor/ds_federation
+bundle install
+DS_FEDERATION_TEST_DATABASE_URL=postgres://postgres@localhost/ds_federation_test bundle exec rake test
+```
+
+## Comportements vérifiés (deux instances Rails 8.1 locales)
+
+- appairage et ping signé ; refus tant que l'autre côté n'a pas approuvé (401) ;
+- livraison ordonnée de l'outbox vers l'inbox ;
+- renvoi d'un lot déjà reçu : aucun doublon (`duplicate`) ;
+- trou de séquence : 409, puis renvoi automatique depuis la séquence attendue ;
+- corps modifié après signature : refusé (401) ;
+- rattrapage par `GET .../events?after=`.
+
+## Code
+
+| Chemin | Contenu |
+| --- | --- |
+| `lib/ds_federation/engine.rb` | Engine, montage des routes, points d'accroche (vides au lot 1) |
+| `lib/ds_federation/configuration.rb` | Variables d'environnement |
+| `lib/ds_federation/keys.rb`, `token.rb` | Clés ES256 et jetons signés |
+| `lib/ds_federation/client.rb` | Client HTTP signé vers une instance partenaire |
+| `app/models/ds_federation/` | Instance, SharedProcedure, SharedRecord, OutboxEvent, InboxEvent |
+| `lib/ds_federation/hooks.rb` | Points d'accroche sur `Procedure` (seul code qui connaît les classes internes) |
+| `app/services/ds_federation/procedure_snapshot.rb` | Image complète d'une démarche |
+| `app/services/ds_federation/procedure_importer.rb` | Création et mise à jour de la réplique |
+| `app/services/ds_federation/sharing.rb`, `publisher.rb`, `applier.rb` | Partage, émission et application des événements |
+| `app/services/ds_federation/dossier_snapshot.rb`, `dossier_importer.rb` | Image d'un dossier et sa recopie |
+| `app/jobs/ds_federation/apply_job.rb` | Application ordonnée des événements reçus |
+| `app/controllers/ds_federation_admin/shares_controller.rb` | Page « Partage » |
+| `app/services/ds_federation/receiver.rb` | Réception idempotente et ordonnée |
+| `app/jobs/ds_federation/deliver_job.rb` | Envoi par lots, reprise, verrou par démarche |
+| `app/controllers/ds_federation/remote/` | API REST |
+| `lib/tasks/ds_federation_tasks.rake` | Tâches `keys:generate`, `status`, `instances:*`, `retry`, `resync_dossiers`, `deliver_pending`, `purge` |
+| `app/services/ds_federation/accounts.rb` | Comptes rapprochés par e-mail (usagers, instructeurs, experts, administrateurs) |
+| `app/services/ds_federation/json_value.rb` | Lecture des colonnes JSON brutes, forme stable et empreinte des images |
+| `app/services/ds_federation/maintenance.rb` | Relance des files et purge des journaux |
+| `app/services/ds_federation/conflicts.rb` | Conflits sur un dossier : la version de l'origine l'emporte |
+| `lib/ds_federation/replica_guard.rb` | Réplique en consultation (refus des écritures d'administration) |
+| `lib/ds_federation/advisory_lock.rb` | Verrou PostgreSQL par démarche (envoi, application) |
+| `test/` | Banc d'essai (Rails + PostgreSQL, faux schéma DS) |

@@ -1,0 +1,13 @@
+# frozen_string_literal: true
+
+require "rake/testtask"
+
+# Banc d'essai autonome : une application Rails minimale et un faux schéma de Démarches Numériques.
+# Base PostgreSQL : DS_FEDERATION_TEST_DATABASE_URL (par défaut postgres://postgres@localhost/ds_federation_test).
+Rake::TestTask.new(:test) do |t|
+  t.libs << "test"
+  t.pattern = "test/**/*_test.rb"
+  t.warning = false
+end
+
+task default: :test

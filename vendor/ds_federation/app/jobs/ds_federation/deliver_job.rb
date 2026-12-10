@@ -1,0 +1,119 @@
+# frozen_string_literal: true
+
+module DsFederation
+  # Envoie les événements en attente d'une démarche partagée à l'instance partenaire, par lots, dans l'ordre.
+  # Un lot est limité en nombre (max_batch_size) et en taille (max_batch_bytes).
+  class DeliverJob < ::ActiveJob::Base
+    queue_as { DsFederation.config.queue_name }
+
+    LOCK_NAMESPACE = 0x0d5f
+
+    retry_on Client::Failure, wait: :polynomially_longer, attempts: 25
+
+    def self.enqueue_after_commit(shared_procedure)
+      ActiveRecord.after_all_transactions_commit { perform_later(shared_procedure.id) }
+    end
+
+    def perform(shared_procedure_id)
+      shared_procedure = SharedProcedure.find_by(id: shared_procedure_id)
+      return if shared_procedure.nil? || !shared_procedure.partner_instance.active?
+
+      # Un seul envoi à la fois par démarche : l'ordre des séquences est préservé.
+      outcome = nil
+      ran = AdvisoryLock.try_with(LOCK_NAMESPACE, shared_procedure.id) { outcome = deliver_pending(shared_procedure) }
+
+      # Un événement créé pendant que le verrou était tenu a pu voir son propre job abandonner :
+      # on vérifie après avoir rendu le verrou.
+      self.class.perform_later(shared_procedure.id) if ran && outcome == :done && shared_procedure.outbox_events.pending.exists?
+    end
+
+    private
+
+    # :done quand il n'y a plus rien à envoyer, :stopped quand l'envoi est suspendu (événement refusé).
+    def deliver_pending(shared_procedure)
+      @single = false
+      @last_expected = nil
+      loop do
+        batch = next_batch(shared_procedure)
+        return :done if batch.empty?
+
+        result = deliver(shared_procedure, batch)
+        return :stopped if result == :stopped
+      end
+    end
+
+    # Lot suivant, dans l'ordre des séquences, sans dépasser le nombre ni la taille maximale
+    # (au moins un événement, même s'il dépasse la taille à lui seul).
+    def next_batch(shared_procedure)
+      limit = @single ? 1 : DsFederation.config.max_batch_size
+      rows = shared_procedure.outbox_events.pending.limit(limit).pluck(:id, Arel.sql("octet_length(body::text)"))
+      ids = []
+      total = 0
+      rows.each do |id, size|
+        break if ids.any? && total + size.to_i > DsFederation.config.max_batch_bytes
+
+        ids << id
+        total += size.to_i
+      end
+      OutboxEvent.where(id: ids).order(:sequence).to_a
+    end
+
+    def deliver(shared_procedure, batch)
+      OutboxEvent.where(id: batch.map(&:id)).update_all(["attempts = attempts + 1, updated_at = ?", Time.current])
+      response = shared_procedure.partner_instance.client.post(
+        "shared_procedures/#{shared_procedure.shared_id}/events", { events: batch.map(&:body) }
+      )
+
+      case response.status
+      when 200
+        mark(batch, response.json["results"] || [])
+      when 409
+        mark(batch, response.json["results"] || [])
+        resend_from(shared_procedure, response.json["expected_sequence"].to_i)
+      when 413
+        # Corps trop gros pour le serveur web du partenaire : on réessaie événement par événement.
+        return @single = true if batch.size > 1
+
+        fail!(batch, "HTTP 413 : événement trop volumineux pour l'instance partenaire (client_max_body_size du serveur web)")
+      when 401, 404, 422
+        fail!(batch, "HTTP #{response.status} #{response.json.to_json.first(500)}")
+      else
+        raise Client::Failure.new("HTTP #{response.status}", status: response.status, body: response.json)
+      end
+    end
+
+    # Le partenaire a détecté un trou : on renvoie depuis la séquence qu'il attend,
+    # sauf si cet événement a été refusé (le renvoyer ne servirait à rien : envoi suspendu).
+    def resend_from(shared_procedure, expected)
+      first = shared_procedure.outbox_events.find_by(sequence: expected)
+      if first.nil? || first.status == "failed"
+        Rails.logger.error("[ds_federation] #{shared_procedure.shared_id} : l'instance partenaire attend l'événement n° #{expected}, " \
+                           "#{first.nil? ? 'introuvable' : 'refusé'} ici : envoi suspendu (rake ds_federation:retry après correction)")
+        return :stopped
+      end
+      # Le même trou deux fois de suite : on réessaiera plus tard plutôt que de boucler.
+      raise Client::Failure.new("trou de séquence persistant à n° #{expected}", status: 409) if @last_expected == expected
+
+      @last_expected = expected
+      shared_procedure.outbox_events.where("sequence >= ?", expected).where(status: "delivered").update_all(status: "pending")
+      nil
+    end
+
+    def fail!(batch, message)
+      OutboxEvent.where(id: batch.map(&:id)).update_all(status: "failed", last_error: message)
+    end
+
+    def mark(batch, results)
+      by_id = batch.index_by(&:event_id)
+      results.each do |result|
+        event = by_id[result["event_id"]] or next
+        case result["status"]
+        when "accepted", "duplicate"
+          event.update_columns(status: "delivered", delivered_at: Time.current, last_error: nil)
+        when "rejected"
+          event.update_columns(status: "failed", last_error: result["reason"])
+        end
+      end
+    end
+  end
+end

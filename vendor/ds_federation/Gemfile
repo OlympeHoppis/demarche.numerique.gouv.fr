@@ -1,0 +1,10 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+gemspec
+
+# Banc d'essai (test/) : Rails et PostgreSQL locaux, sans Démarches Numériques.
+gem "pg"
+gem "minitest"
+gem "rake"

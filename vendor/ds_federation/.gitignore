@@ -1,0 +1,7 @@
+*.gem
+/pkg/
+.env*
+*.pem
+/tmp/
+/log/
+.bundle/

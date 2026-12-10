@@ -1,0 +1,59 @@
+<div class="fr-container fr-my-4w">
+  <h1 class="fr-h2">Partage de la démarche</h1>
+  <p class="fr-text--lead"><%= @procedure.libelle %></p>
+
+  <% if @shared %>
+    <div class="fr-alert fr-alert--success fr-mb-3w">
+      <h2 class="fr-alert__title">
+        <% if @shared.origin_here? %>
+          Démarche partagée avec <%= @shared.partner_instance.identifier %>
+        <% else %>
+          Réplique d'une démarche de <%= @shared.partner_instance.identifier %>
+        <% end %>
+      </h2>
+      <p>Identifiant de partage : <code><%= @shared.shared_id %></code></p>
+    </div>
+
+    <% if @shared.origin_here? %>
+      <p>Les publications et les modifications de cette démarche sont envoyées à <%= @shared.partner_instance.identifier %>.</p>
+    <% else %>
+      <div class="fr-alert fr-alert--warning fr-mb-3w">
+        <p>Cette démarche est gérée depuis <%= @shared.partner_instance.identifier %>. Cette démarche se gère depuis l'instance d'origine : ici, l'administration est en consultation (paramétrage, formulaire, publication, clôture). Seuls les instructeurs des groupes et les experts se gèrent localement. Les dossiers et leur instruction sont synchronisés dans les deux sens ; si un même dossier est modifié en même temps des deux côtés, la version de l'instance d'origine l'emporte.</p>
+      </div>
+    <% end %>
+
+    <ul>
+      <li>Événements en attente d'envoi : <%= @pending %></li>
+      <% unless @shared.partner_instance.https? %><li><strong>Liaison non chiffrée (http) avec l'instance partenaire : à réserver aux essais.</strong></li><% end %>
+      <li>Dernier événement envoyé : n° <%= @shared.outbox_events.where(status: "delivered").maximum(:sequence) || "aucun" %></li>
+      <li>Dernier événement reçu : n° <%= @shared.inbox_events.maximum(:sequence) || "aucun" %></li>
+    </ul>
+
+    <% if @failed.any? || @rejected.any? %>
+      <div class="fr-alert fr-alert--error fr-mt-3w">
+        <h2 class="fr-alert__title">Erreurs de synchronisation</h2>
+        <ul>
+          <% @failed.each do |e| %><li>Envoi n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.last_error %></li><% end %>
+          <% @rejected.each do |e| %><li>Réception n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.rejection_reason %></li><% end %>
+        </ul>
+      </div>
+    <% end %>
+  <% elsif @instances.empty? %>
+    <div class="fr-alert fr-alert--info">
+      <p>Aucune instance partenaire n'est appairée. Un super-admin doit d'abord appairer une instance (bin/rails ds_federation:instances:add).</p>
+    </div>
+  <% else %>
+    <p>Une démarche partagée est recopiée à l'identique sur l'instance choisie : formulaire, annotations, groupes instructeurs, service, modèles et publication. Les dossiers déposés sur l'une ou l'autre instance, leur instruction et les avis d'experts sont ensuite synchronisés dans les deux sens.</p>
+    <%= form_with url: request.path, method: :post, local: true do %>
+      <div class="fr-select-group">
+        <label class="fr-label" for="instance_id">Instance partenaire</label>
+        <select class="fr-select" id="instance_id" name="instance_id">
+          <% @instances.each do |instance| %>
+            <option value="<%= instance.id %>"><%= instance.identifier %></option>
+          <% end %>
+        </select>
+      </div>
+      <button type="submit" class="fr-btn">Partager cette démarche</button>
+    <% end %>
+  <% end %>
+</div>
