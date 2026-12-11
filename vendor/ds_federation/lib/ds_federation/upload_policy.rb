@@ -65,12 +65,29 @@ module DsFederation
       return if DsFederation::Current.applying? # réplication : FilePolicy est déjà appliquée par Files
       return unless shared?(record)
 
+      refused = []
       new_uploads(record, attribute).each do |blob, attachable|
         check!(blob, attachable)
       rescue FilePolicy::Refused => e
         details = e.details.transform_values { _1.is_a?(Integer) ? ActiveSupport::NumberHelper.number_to_human_size(_1) : _1 }
         record.errors.add(attribute, :"ds_federation_#{e.code}", **details)
+        refused << attachable
       end
+      drop_refused!(record, attribute, refused) if refused.any?
+    end
+
+    # Les fichiers refusés sont retirés de l'enregistrement : quand DS réaffiche le formulaire avec l'erreur
+    # (messagerie…), il ne les y remet pas, et ils ne repartent pas avec l'envoi suivant.
+    def drop_refused!(record, attribute, refused)
+      change = record.attachment_changes[attribute.to_s]
+      if change.respond_to?(:attachables)
+        kept = change.attachables.reject { |a| refused.any? { _1.equal?(a) } }
+        record.public_send("#{attribute}=", kept)
+      else
+        record.public_send("#{attribute}=", nil)
+      end
+    rescue StandardError => e
+      Rails.logger.warn("[ds_federation] fichier refusé non retiré du formulaire : #{e.class} #{e.message}")
     end
 
     # Fichiers déposés : identifiant signé d'un envoi direct (chaîne), fichier téléversé ou { io: }.
@@ -81,6 +98,8 @@ module DsFederation
 
       subchanges = change.respond_to?(:subchanges, true) ? change.send(:subchanges) : [change]
       subchanges.filter_map do |sub|
+        next unless sub.respond_to?(:attachable) # suppression (DeleteOne/DeleteMany) : rien à contrôler
+
         attachable = sub.attachable
         next if attachable.nil? || attachable.is_a?(::ActiveStorage::Blob)
         next unless sub.attachment&.new_record?

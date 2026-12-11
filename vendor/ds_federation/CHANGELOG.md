@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.11.4 (messagerie : fichier refusé qui revenait)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- Un fichier refusé par les règles des fichiers (0.9.0) est retiré de l'enregistrement en même temps que l'erreur
+  est ajoutée. DS réaffichait le formulaire de messagerie avec ce fichier ; supprimé à l'écran, il repartait quand
+  même avec l'envoi suivant, à côté du nouveau. Le message d'erreur reste affiché.
+
 ## 0.11.3 (correctif : plus aucun envoi depuis la 0.6.0 dans DS)
 
 Aucune migration. Protocole inchangé (1.1).

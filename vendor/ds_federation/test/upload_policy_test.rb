@@ -102,6 +102,22 @@ class UploadPolicyTest < FederationTest
     assert commentaire.save, commentaire.errors.full_messages.inspect
   end
 
+  test "messagerie : le fichier refusé est retiré, il ne repart pas avec l'envoi suivant" do
+    share!(@procedure)
+
+    commentaire = Commentaire.new(dossier: @dossier, body: "voici", email: "usager@example.org")
+    commentaire.piece_jointe = [direct_upload(PDF, "bon.pdf", "application/pdf"), direct_upload("PK\x03\x04", "lourd.zip", "application/zip")]
+    assert_not commentaire.save
+    assert commentaire.errors.of_kind?(:piece_jointe, :ds_federation_file_type_not_allowed)
+    assert_equal ["bon.pdf"], commentaire.piece_jointe.map { _1.filename.to_s }, "seul le fichier accepté reste dans le formulaire"
+
+    # Nouvel envoi avec un autre fichier : l'ancien (refusé) ne revient pas.
+    commentaire.piece_jointe = commentaire.piece_jointe.blobs + [direct_upload(PNG, "photo.png", "image/png")]
+    commentaire.errors.clear
+    assert commentaire.save, commentaire.errors.full_messages.inspect
+    assert_equal %w[bon.pdf photo.png], commentaire.reload.piece_jointe.map { _1.filename.to_s }.sort
+  end
+
   test "justificatif de décision : contrôlé lors de l'enregistrement du dossier" do
     share!(@procedure)
 
