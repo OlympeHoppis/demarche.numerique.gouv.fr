@@ -48,7 +48,7 @@ module DsFederation
 
       klass.instance_variable_set(flag, true)
       attributes.each do |attribute|
-        klass.validate(if: -> { attachment_changes.key?(attribute.to_s) }) do
+        klass.validate(if: -> { attachment_changes.key?(attribute.to_s) && DsFederation::UploadPolicy.checked_context?(validation_context) }) do
           DsFederation::UploadPolicy.validate_attachment(self, attribute)
         end
       end
@@ -58,6 +58,13 @@ module DsFederation
       return warn_missing("Attachment::Validation") unless (klass = "Attachment::Validation".safe_constantize)
 
       klass.prepend(Hints) unless klass < Hints
+    end
+
+    # Contrôles de DS sur les champs du dossier (« champs_private_completeness »…, par ex. avant d'afficher la
+    # fenêtre de décision) : ils valident tout le dossier, mais une erreur de fichier n'y a pas sa place. DS
+    # prendrait le refus du justificatif pour des annotations privées mal remplies.
+    def checked_context?(context)
+      Array(context).none? { _1.to_s.start_with?("champs_") }
     end
 
     # Ajoute une erreur par fichier refusé. Appelée par la validation installée sur le modèle.

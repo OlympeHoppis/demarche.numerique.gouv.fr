@@ -125,6 +125,11 @@ class UploadPolicyTest < FederationTest
     error = assert_raises(ActiveRecord::RecordInvalid) { @dossier.save! }
     assert_match(/decision\.zip/, error.message)
 
+    # Contrôle des annotations privées par DS (fenêtre de décision) : le refus du justificatif n'y apparaît pas.
+    @dossier.justificatif_motivation = direct_upload("PK\x03\x04", "decision.zip", "application/zip")
+    assert @dossier.validate(:champs_private_completeness)
+    assert_not @dossier.valid?
+
     @dossier.reload.justificatif_motivation = direct_upload(PDF, "decision.pdf", "application/pdf")
     assert @dossier.save
   end

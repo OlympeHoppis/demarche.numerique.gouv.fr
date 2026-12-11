@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.11.5 (décision : justificatif refusé affiché comme erreur d'annotations)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- Le contrôle des fichiers (0.9.0) ne s'applique plus dans les contrôles de DS propres aux champs
+  (contextes `champs_*`, dont `champs_private_completeness`). La fenêtre « Rendre une décision » de DS relance ce
+  contrôle pour vérifier les annotations privées : un justificatif refusé (trop lourd, type interdit) y
+  apparaissait comme une erreur d'annotations, avec une liste vide. Le refus reste signalé à l'enregistrement de la
+  décision.
+
 ## 0.11.4 (messagerie : fichier refusé qui revenait)
 
 Aucune migration. Protocole inchangé (1.1).
