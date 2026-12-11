@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 0.10.0 (API GraphQL de DS et démarches partagées)
+
+Aucune migration. Protocole inchangé (1.1). Une réplique en 0.9.0 lit les images d'une origine en 0.10.0 (le
+nouvel identifiant de groupe y est simplement ignoré) ; mettre à jour les deux instances reste conseillé.
+
+- Réplique : les mutations GraphQL qui modifient la démarche sont refusées (erreur dans le champ `errors`, fr/en),
+  comme les pages d'administration depuis la 0.7.0 : `demarchePublier`, `demarcheModifierParametres`,
+  `demarcheAjouterAdministrateur`, `demarcheSupprimerAdministrateur`, `groupeInstructeurCreer`,
+  `groupeInstructeurModifier`, `webhook*`. Restent permises : mutations des dossiers (synchronisées),
+  gestion des instructeurs des groupes, `demarcheCloner` (démarche distincte, non partagée).
+  Exceptions : `DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED` (noms de mutations séparés par des virgules).
+- Origine : la création ou la modification d'un groupe d'instructeurs (libellé, fermeture, règle de routage),
+  par l'interface ou l'API, envoie tout de suite l'image de la démarche (sans renvoi si rien n'a changé).
+- Groupes suivis par un identifiant partagé (`sg_`) : un groupe renommé sur l'origine est renommé sur la réplique
+  au lieu d'y être recréé. Groupes déjà répliqués : rapprochés par leur libellé au premier envoi.
+- 6 essais de plus (73 au total).
+
 ## 0.9.0 (fichiers déposés dans l'interface)
 
 Aucune migration. Protocole inchangé (1.1) : A et B peuvent être mis à jour séparément, mais le contrôle n'agit

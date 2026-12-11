@@ -92,6 +92,34 @@ end
 
 class GroupeInstructeur < ActiveRecord::Base
   belongs_to :procedure
+
+  def instructeurs = []
+end
+
+# Mutations de l'API GraphQL de DS (réduites à resolve ; les arguments « loads: » arrivent chargés).
+module Mutations
+  FindDemarcheInput = Struct.new(:number, :id, keyword_init: true)
+
+  class DemarcheModifierParametres
+    def resolve(demarche:, title: nil)
+      procedure = Procedure.find(demarche.number)
+      procedure.update!(libelle: title)
+      { demarche: procedure }
+    end
+  end
+
+  class GroupeInstructeurModifier
+    def resolve(groupe_instructeur:, label: nil)
+      groupe_instructeur.update!(label:)
+      { groupe_instructeur: }
+    end
+  end
+
+  class GroupeInstructeurAjouterInstructeurs
+    def resolve(groupe_instructeur:, instructeurs: [])
+      { groupe_instructeur: }
+    end
+  end
 end
 
 class ContactInformation < ActiveRecord::Base

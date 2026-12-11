@@ -41,6 +41,8 @@ module DsFederation
       DsFederation::Hooks.install! if DsFederation.enabled?
       # Fichiers déposés dans l'interface pour une démarche partagée (voir UploadPolicy).
       DsFederation::UploadPolicy.install! if DsFederation.enabled?
+      # Réplique : mutations GraphQL de démarche refusées (voir GraphqlGuard).
+      DsFederation::GraphqlGuard.install! if DsFederation.enabled?
       # Indépendant du partage : s'applique même si la fédération est désactivée.
       DsFederation::TypeChampMasking.install!
     end

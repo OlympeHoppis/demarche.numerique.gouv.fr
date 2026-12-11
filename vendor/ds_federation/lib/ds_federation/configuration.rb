@@ -16,7 +16,7 @@ module DsFederation
 
     attr_accessor :enabled, :instance_id, :api_url, :private_key_pem,
       :mount_path, :file_mount_path, :queue_name, :admin_parent_controller, :token_ttl, :clock_skew, :max_batch_size, :http_timeout,
-      :hidden_type_champs, :max_batch_bytes, :allow_http, :replica_admin_allowed, :upload_policy
+      :hidden_type_champs, :max_batch_bytes, :allow_http, :replica_admin_allowed, :upload_policy, :replica_graphql_allowed
 
     def initialize
       @enabled = ENV.fetch("DS_FEDERATION_ENABLED", "false") == "true"
@@ -51,6 +51,8 @@ module DsFederation
       # Fichiers déposés dans l'interface pour une démarche partagée : mêmes règles que l'API des fichiers
       # (voir UploadPolicy). « shared » (défaut) ou « off ».
       @upload_policy = ENV.fetch("DS_FEDERATION_UPLOAD_POLICY", "shared")
+      # Mutations GraphQL de démarche encore permises sur une réplique (voir GraphqlGuard) : aucune par défaut.
+      @replica_graphql_allowed = ENV.fetch("DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED", "").split(",").map(&:strip).reject(&:empty?)
     end
 
     def upload_policy_enabled?
