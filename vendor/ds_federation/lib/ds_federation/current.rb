@@ -7,6 +7,8 @@ module DsFederation
     attribute :applying
     # Fichiers non recopiés pendant l'application d'un événement (refusés par FilePolicy).
     attribute :file_notes
+    # Ancienne adresse des usagers dont l'adresse vient de changer ({ user_id => e-mail }), jointe aux images de dossiers.
+    attribute :previous_user_emails
 
     def self.applying?
       !!applying

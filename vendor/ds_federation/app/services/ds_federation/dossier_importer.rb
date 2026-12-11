@@ -84,6 +84,8 @@ module DsFederation
       groupe = procedure.groupe_instructeurs.find_by(label: @snapshot["groupe_instructeur_label"]) || procedure.defaut_groupe_instructeur
       attributes["groupe_instructeur_id"] = groupe&.id if columns.include?("groupe_instructeur_id")
       attributes["updated_at"] = Time.current
+      # Changement d'adresse de l'usager sur l'autre instance : son compte est renommé ici si possible.
+      Accounts.follow_email_change!(dossier.user, @snapshot["user_previous_email"], @snapshot["user_email"]) if dossier.user
       # Transfert du dossier à un autre usager : le propriétaire suit l'image.
       user = find_or_create_user
       attributes["user_id"] = user.id if dossier.user_id != user.id

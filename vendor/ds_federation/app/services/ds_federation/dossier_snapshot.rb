@@ -33,7 +33,7 @@ module DsFederation
     module_function
 
     def build(dossier, shared_id, shared_procedure: nil)
-      {
+      snapshot = {
         format_version: FORMAT_VERSION,
         shared_id: shared_id,
         user_email: dossier.user&.email,
@@ -51,6 +51,10 @@ module DsFederation
         justificatif: Files.describe(dossier.class.polymorphic_name, dossier.id, names: JUSTIFICATIF_FILES),
         attestation: attestation(dossier),
       }
+      # Adresse de l'usager changée ou comptes fusionnés : l'autre instance peut renommer le compte (Accounts).
+      previous = Current.previous_user_emails.to_h[dossier.user_id]
+      snapshot[:user_previous_email] = previous if previous.present?
+      snapshot
     end
 
     def labels(dossier)

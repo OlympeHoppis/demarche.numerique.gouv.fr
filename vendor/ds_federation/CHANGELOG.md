@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.11.0 (changement d'adresse e-mail d'un usager)
+
+Aucune migration. Protocole inchangé (1.1) ; une instance plus ancienne ignore la nouvelle clé de l'image
+(`user_previous_email`) et transfère le dossier comme avant.
+
+- Adresse changée (après confirmation) ou comptes fusionnés : les dossiers partagés déposés de l'usager partent
+  tout de suite, avec l'ancienne adresse.
+- Sur l'autre instance, le compte qui porte l'ancienne adresse est renommé, si la nouvelle adresse y est libre et
+  si le compte n'a aucun rôle d'agent (instructeur, expert, administrateur, gestionnaire). L'usager garde son mot
+  de passe et tous ses dossiers. Sinon, transfert vers un compte à la nouvelle adresse, comme avant.
+  `DS_FEDERATION_RENAME_ACCOUNTS=false` désactive le renommage.
+- 6 essais de plus (79 au total).
+
 ## 0.10.0 (API GraphQL de DS et démarches partagées)
 
 Aucune migration. Protocole inchangé (1.1). Une réplique en 0.9.0 lit les images d'une origine en 0.10.0 (le
