@@ -1,5 +1,33 @@
 # Journal des versions
 
+## 0.11.5 (décision : justificatif refusé affiché comme erreur d'annotations)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- Le contrôle des fichiers (0.9.0) ne s'applique plus dans les contrôles de DS propres aux champs
+  (contextes `champs_*`, dont `champs_private_completeness`). La fenêtre « Rendre une décision » de DS relance ce
+  contrôle pour vérifier les annotations privées : un justificatif refusé (trop lourd, type interdit) y
+  apparaissait comme une erreur d'annotations, avec une liste vide. Le refus reste signalé à l'enregistrement de la
+  décision.
+
+## 0.11.4 (messagerie : fichier refusé qui revenait)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- Un fichier refusé par les règles des fichiers (0.9.0) est retiré de l'enregistrement en même temps que l'erreur
+  est ajoutée. DS réaffichait le formulaire de messagerie avec ce fichier ; supprimé à l'écran, il repartait quand
+  même avec l'envoi suivant, à côté du nouveau. Le message d'erreur reste affiché.
+
+## 0.11.3 (correctif : plus aucun envoi depuis la 0.6.0 dans DS)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- `JsonValue` (0.6.0) renommé `JsonbValue` : DS déclare l'acronyme JSON, son chargeur attendait donc `JSONValue`
+  dans `json_value.rb`. Toute image de démarche ou de dossier échouait (`NameError`, journalisée sans arrêter
+  l'action) : depuis la 0.6.0, rien ne partait vers l'instance partenaire.
+- Banc d'essai : acronymes de DS reproduits et essai de chargement complet de la gem, qui échoue avec l'ancien nom.
+- Après la mise à jour : renvoyer l'image de la démarche et des dossiers (voir README, « Rattrapage »).
+
 ## 0.11.2 (adresse e-mail non modifiable depuis le profil)
 
 Aucune migration. Protocole inchangé (1.1).

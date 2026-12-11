@@ -35,7 +35,7 @@ module DsFederation
     def same_as_last_sent?(shared, snapshot)
       last = shared.outbox_events.where(event_type: PROCEDURE_SNAPSHOT_EVENTS).order(:sequence).last
       previous = last&.body&.dig("payload", "snapshot")
-      previous.present? && JsonValue.digest(snapshot) == JsonValue.digest(previous)
+      previous.present? && JsonbValue.digest(snapshot) == JsonbValue.digest(previous)
     end
 
     # Clôture, dépublication, réouverture : décidées sur l'instance d'origine seulement (0.7.0).
@@ -68,7 +68,7 @@ module DsFederation
         record = SharedRecord.for!(dossier, "sd", shared)
         record_event(shared, "dossier.#{webhook_event}", { kind: "dossier", shared_id: record.shared_id }) do
           snapshot = DossierSnapshot.build(dossier.reload, record.shared_id, shared_procedure: shared)
-          digest = JsonValue.digest(snapshot)
+          digest = JsonbValue.digest(snapshot)
           record.lock!
           next :skip if !force && record.version_vector.to_h["sent_digest"] == digest
 

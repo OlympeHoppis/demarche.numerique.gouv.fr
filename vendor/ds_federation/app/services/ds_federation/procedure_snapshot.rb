@@ -103,7 +103,7 @@ module DsFederation
 
     # Valeur JSON telle qu'en base, sans passer par les sérialiseurs de l'application.
     def raw_json(record, column)
-      JsonValue.raw(record, column)
+      JsonbValue.raw(record, column)
     end
   end
 end
