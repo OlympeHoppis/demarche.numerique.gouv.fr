@@ -30,6 +30,12 @@ module DsFederation
       app.middleware.use DsFederation::ReplicaGuard if DsFederation.enabled?
     end
 
+    # Adresse e-mail gérée par le fournisseur de connexion : pas de changement depuis le profil (voir ProfileEmailGuard).
+    # Indépendant du partage : s'applique même si la fédération est désactivée.
+    initializer "ds_federation.profile_email_guard" do |app|
+      app.middleware.use DsFederation::ProfileEmailGuard if DsFederation.config.profile_email_change == "blocked"
+    end
+
     # Les images de démarches et de dossiers contiennent des données personnelles :
     # elles ne doivent pas apparaître dans les journaux des requêtes.
     initializer "ds_federation.filter_parameters" do |app|
