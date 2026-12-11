@@ -1,0 +1,146 @@
+# frozen_string_literal: true
+
+module DsFederation
+  # Affichage du partage dans les pages de Démarches Numériques, sans modifier ses vues :
+  # - carte « Partage » dans la gestion d'une démarche (/admin/procedures/:id), dans une section à part ;
+  # - badge « Partagée » dans la liste des démarches de l'administrateur ;
+  # - badge « Partagée » à côté de l'état de la démarche côté instructeur et expert (helper procedure_badge) ;
+  # - droit de partage d'un administrateur dans le manager (champ ajouté au tableau de bord Administrate).
+  # Chaque accroche vérifie que sa cible existe : si une montée de version de DN la renomme,
+  # l'élément n'apparaît pas et un avertissement est journalisé.
+  module AdminViews
+    SHOW_MARKER = %r{<h3 class="fr-h6">\s*Autres paramètres\s*</h3>}
+    LIST_TITLE = %r{(<h3 class="card-title">\s*<a [^>]*href="[^"]*/admin/procedures/(\d+)"[^>]*>.*?</a>)}m
+
+    module ProceduresControllerHooks
+      private
+
+      def ds_federation_decorate_html
+        return unless response.status == 200 && response.media_type == "text/html"
+
+        body = response.body
+        decorated =
+          if action_name == "show" && @procedure
+            DsFederation::AdminViews.inject_tile(body, ds_federation_tile_html)
+          else
+            DsFederation::AdminViews.decorate_list(body)
+          end
+        response.body = decorated unless decorated.equal?(body)
+      rescue StandardError => e
+        Rails.logger.error("[ds_federation] affichage du partage : #{e.class} #{e.message}")
+      end
+
+      def ds_federation_tile_html
+        shared = DsFederation::SharedProcedure.find_by(procedure_id: @procedure.id)
+        return nil if shared.nil? && !DsFederation::Instance.active.exists?
+
+        view_context.render(partial: "ds_federation_admin/shares/tile",
+          locals: { procedure: @procedure, shared:, kind: DsFederation::SharingStatus.kind(@procedure.id) })
+      end
+    end
+
+    module ProcedureHelperHooks
+      # Badge d'état de la démarche (instructeurs, experts) : « Partagée » ajouté à côté.
+      def procedure_badge(procedure, alignment_class = "")
+        base = super
+        kind = DsFederation::SharingStatus.cached_kind(procedure.id)
+        badge = DsFederation::SharingStatus.badge_html(kind, audience: :instructeur, extra_class: alignment_class.presence)
+        return base if badge.blank?
+
+        safe_join([base, badge].compact, " ")
+      rescue StandardError => e
+        Rails.logger.error("[ds_federation] badge de partage : #{e.class} #{e.message}")
+        base
+      end
+    end
+
+    module DashboardHooks
+      def attribute_types
+        super.merge(ds_federation_sharing_right: ::DsFederationSharingRightField)
+      end
+
+      def show_page_attributes
+        attributes = super
+        if attributes.is_a?(Hash)
+          key = attributes.keys.first
+          attributes.merge(key => Array(attributes[key]) + [:ds_federation_sharing_right])
+        else
+          Array(attributes) + [:ds_federation_sharing_right]
+        end
+      end
+    end
+
+    module AdministrateurMethods
+      def ds_federation_sharing_right
+        DsFederation::SharingRight.find_by(administrateur_id: id)
+      end
+    end
+
+    class << self
+      def install!
+        install_procedures_controller!
+        install_procedure_helper!
+        install_manager!
+      end
+
+      # Section « Partage » insérée avant « Autres paramètres ».
+      def inject_tile(html, tile)
+        return html if tile.blank?
+
+        match = SHOW_MARKER.match(html)
+        unless match
+          Rails.logger.warn("[ds_federation] gestion de la démarche : section « Autres paramètres » introuvable, carte « Partage » non affichée")
+          return html
+        end
+
+        section = %(<h3 class="fr-h6">Partage</h3>\n<div class="fr-grid-row fr-grid-row--gutters fr-mb-5w">#{tile}</div>\n)
+        html.dup.insert(match.begin(0), section)
+      end
+
+      # Badge après le titre de chaque démarche de la liste de l'administrateur.
+      def decorate_list(html)
+        return html unless html.include?('class="card-title"')
+
+        ids = html.scan(LIST_TITLE).map { _2.to_i }
+        kinds = SharingStatus.kinds(ids)
+        return html if kinds.empty?
+
+        html.gsub(LIST_TITLE) do
+          title = Regexp.last_match(1)
+          badge = SharingStatus.badge_html(kinds[Regexp.last_match(2).to_i], audience: :administrateur, extra_class: "fr-ml-1w")
+          badge.present? ? "#{title} #{badge}" : title
+        end
+      end
+
+      private
+
+      def install_procedures_controller!
+        klass = "Administrateurs::ProceduresController".safe_constantize
+        return warn_missing("Administrateurs::ProceduresController") unless klass
+
+        klass.prepend(ProceduresControllerHooks) unless klass < ProceduresControllerHooks
+        Hooks.send(:once, klass, :sharing_views) { klass.after_action :ds_federation_decorate_html, only: %i[index show] }
+      end
+
+      def install_procedure_helper!
+        helper = "ProcedureHelper".safe_constantize
+        return warn_missing("ProcedureHelper#procedure_badge") unless helper&.method_defined?(:procedure_badge)
+
+        helper.prepend(ProcedureHelperHooks) unless helper < ProcedureHelperHooks
+      end
+
+      def install_manager!
+        dashboard = "AdministrateurDashboard".safe_constantize
+        return warn_missing("AdministrateurDashboard") unless dashboard && defined?(::Administrateur)
+
+        dashboard.prepend(DashboardHooks) unless dashboard < DashboardHooks
+        ::Administrateur.include(AdministrateurMethods) unless ::Administrateur < AdministrateurMethods
+      end
+
+      def warn_missing(what)
+        Rails.logger.warn("[ds_federation] point d'accroche absent : #{what}. Cet élément de l'interface de partage n'est pas affiché.")
+        nil
+      end
+    end
+  end
+end

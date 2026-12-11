@@ -106,11 +106,25 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 - Pour renvoyer tous les dossiers déposés d'une démarche (après une mise à jour de la gem) :
   `bin/rails 'ds_federation:resync_dossiers[<shared_id>]'`.
 
-## Partager une démarche (lot 2)
+## Partager une démarche (lot 2, page revue en 0.12.0)
 
 1. Appairer les deux instances (voir plus bas).
-2. Se connecter en administrateur sur l'instance A et ouvrir `/admin/procedures/<id>/partage`.
-3. Choisir l'instance B et cliquer sur « Partager cette démarche ».
+2. Dans le manager de A, ouvrir la fiche de l'administrateur et cliquer sur « Autoriser le partage de démarches »
+   (champ « Partage de démarches »). Sans ce droit, l'administrateur voit la page « Partage » mais ne peut pas
+   activer le partage. `DS_FEDERATION_SHARING_RIGHT=everyone` donne ce droit à tous les administrateurs.
+3. Dans la gestion de la démarche (`/admin/procedures/<id>`), section « Partage », ouvrir la carte
+   « Partage avec une autre instance ».
+4. Démarche en brouillon : activer le bouton « Partager cette démarche avec … » et enregistrer. Le partage est
+   effectif à la publication : la réplique est créée sur B juste après. Avant la publication, le partage se
+   désactive ; après, il ne s'arrête plus. Un échec à la publication (B injoignable…) ne bloque pas la publication :
+   il s'affiche sur la page « Partage », avec un bouton « Réessayer le partage ».
+5. Démarche publiée et partagée : la page affiche l'instance B, le numéro de la démarche sur B, les liens vers sa
+   gestion et son adresse de dépôt sur B, et l'état de la synchronisation. Une démarche publiée non partagée et sans
+   dossier déposé peut encore être partagée tout de suite (« Partager maintenant »).
+
+Retirer le droit de partage à un administrateur n'arrête pas les partages en place.
+Les listes de démarches affichent un badge : « Partagée » (ou « Partagée (réplique) » sur B) pour les administrateurs
+et les instructeurs, « Partage prévu » pour les administrateurs seulement.
 
 L'instance B crée alors une copie de la démarche : attributs, service, formulaire et annotations privées
 (avec les mêmes `stable_id`, donc les mêmes conditions et règles de routage), groupes instructeurs,
@@ -137,9 +151,14 @@ l'application des suivants pour cette démarche.
 ## Ce que la gem change dans Démarches Numériques
 
 - **Gemfile** : une ligne. C'est la seule modification du code.
-- **Base de données** : 5 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
+- **Base de données** : 7 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
 - **Routes** : l'API est montée automatiquement sous `/api/federation`, uniquement si `DS_FEDERATION_ENABLED=true`.
 - **Jobs** : file Sidekiq `default` (déjà écoutée par Démarches Numériques).
+- **Pages** (0.12.0) : carte « Partage » insérée dans la gestion d'une démarche (avant « Autres paramètres »),
+  badge après le titre dans la liste des démarches de l'administrateur, badge à côté de l'état de la démarche
+  (helper `procedure_badge`, côté instructeur et expert), champ « Partage de démarches » sur la fiche administrateur du
+  manager (tableau de bord Administrate). Sans modifier les vues de DN : si un repère disparaît après une montée de
+  version, l'élément n'est pas affiché et un avertissement est journalisé.
 - **Validations** (0.9.0) : contrôle des fichiers déposés ajouté aux pièces jointes des dossiers, de la messagerie,
   des avis et au justificatif de décision, pour les démarches partagées seulement ; indications des champs de dépôt.
 
@@ -149,6 +168,7 @@ Variables facultatives (0.6.0) :
 
 | Variable | Défaut | Rôle |
 | --- | --- | --- |
+| `DS_FEDERATION_SHARING_RIGHT` | `required` | Activation du partage réservée aux administrateurs autorisés dans le manager ; `everyone` = tous les administrateurs de la démarche |
 | `DS_FEDERATION_MAX_BATCH_BYTES` | `5242880` (5 Mo) | Taille maximale d'un envoi d'événements |
 | `DS_FEDERATION_ALLOW_HTTP` | `false` | Autorise l'appairage en `http://` en production (essais seulement) |
 | `DS_FEDERATION_UPLOAD_POLICY` | `shared` | Règles des fichiers appliquées aux dépôts dans l'interface pour les démarches partagées ; `off` = désactivé |
@@ -242,6 +262,7 @@ bin/rails 'ds_federation:instances:ping[instance-b.local]'
 | `GET /instance` | aucune | Identifiant, version du protocole, clés publiques (JWKS) |
 | `POST /ping` | jeton signé | Test d'appairage |
 | `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
+| `GET /shared_procedures/:shared_id` | jeton signé | Numéro et adresse de la démarche sur cette instance (1.2) |
 | `GET /api/file/:jeton/metadata` | jeton signé | Fichiers, étape 1 : description et empreintes (hors préfixe `/api/federation`) |
 | `GET /api/file/:jeton/content` | jeton signé | Fichiers, étape 2 : contenu brut |
 | `POST /shared_procedures/:shared_id/events` | jeton signé | Réception d'un lot d'événements (100 au plus) |

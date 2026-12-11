@@ -10,8 +10,14 @@ module DsFederation
 
     module ProcedureHooks
       def publish_or_reopen!(*args, **kwargs, &block)
+        planned = !DsFederation::Current.applying? && DsFederation::ShareRequest.exists?(procedure_id: id)
         result = super
         DsFederation::Publisher.procedure_changed(self, "procedure.published")
+        # Partage prévu avant la publication : la réplique est créée une fois la publication enregistrée.
+        if planned
+          procedure = self
+          ActiveRecord.after_all_transactions_commit { DsFederation::Sharing.fulfill_request(procedure) }
+        end
         result
       end
 
