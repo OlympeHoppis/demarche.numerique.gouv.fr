@@ -57,7 +57,7 @@ DsFederation::UploadPolicy.install! # rejoué : les pièces jointes n'existaient
 
 ActiveRecord::Migration.verbose = false
 conn = ActiveRecord::Base.connection
-%w[ds_federation_inbox_events ds_federation_outbox_events ds_federation_shared_records ds_federation_shared_procedures
+%w[ds_federation_sharing_rights ds_federation_share_requests ds_federation_inbox_events ds_federation_outbox_events ds_federation_shared_records ds_federation_shared_procedures
    ds_federation_instances active_storage_attachments active_storage_variant_records active_storage_blobs].each do |table|
   conn.drop_table(table, if_exists: true, force: :cascade)
 end
@@ -84,6 +84,8 @@ end
 FakeDs.create_schema!(conn)
 require_relative "../db/migrate/20261206000001_create_ds_federation_tables"
 CreateDsFederationTables.new.migrate(:up)
+require_relative "../db/migrate/20261211000001_create_ds_federation_sharing_settings"
+CreateDsFederationSharingSettings.new.migrate(:up)
 ActiveRecord::Base.descendants.each(&:reset_column_information)
 conn.schema_cache.clear!
 

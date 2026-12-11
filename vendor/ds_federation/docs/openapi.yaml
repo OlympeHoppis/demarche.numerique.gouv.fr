@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API de fédération ds_federation
-  version: "1.1"
+  version: "1.2"
   summary: API REST entre deux instances Démarches Numériques qui partagent des démarches.
   description: |
     API exposée par la gem `ds_federation` sous le préfixe `DS_FEDERATION_MOUNT_PATH`
@@ -121,6 +121,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /shared_procedures/{shared_id}:
+    parameters:
+      - name: shared_id
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/SharedProcedureId" }
+    get:
+      tags: [Démarches partagées]
+      summary: Numéro et adresse de la démarche sur cette instance (depuis 1.2)
+      description: |
+        Appelée par la page « Partage » de l'instance partenaire quand elle ne connaît pas encore le numéro
+        de la démarche correspondante (partages faits avant la 1.2, ou réplique qui demande le numéro sur l'origine).
+        Seule l'instance partenaire de ce partage obtient une réponse.
+      operationId: getSharedProcedure
+      responses:
+        "200":
+          description: Démarche correspondante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SharedProcedureCreated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Partage inconnu, ou partagé avec une autre instance
   /shared_procedures/{shared_id}/events:
     parameters:
       - name: shared_id
@@ -367,7 +390,8 @@ components:
       type: object
       properties:
         shared_id: { $ref: "#/components/schemas/SharedProcedureId" }
-        procedure_id: { type: integer, description: Identifiant local de la réplique }
+        procedure_id: { type: integer, description: Identifiant local de la démarche }
+        path: { type: [string, "null"], description: Adresse de dépôt de la démarche (/commencer/<path>), depuis 1.2 }
     DeliveryResult:
       type: object
       required: [results]

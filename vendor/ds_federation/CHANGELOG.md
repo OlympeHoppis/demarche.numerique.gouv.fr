@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 0.12.0 (page « Partage » revue)
+
+Migration : `bin/rails ds_federation:install:migrations && bin/rails db:migrate` (2 tables, 2 colonnes, sur les deux
+instances). Protocole 1.2, compatible avec 1.1 : une instance en 1.1 répond 404 à la nouvelle requête et la page
+affiche « numéro inconnu ». Mettre à jour A et B pour avoir le numéro et les liens.
+
+- Droit de partage des administrateurs, donné ou retiré par un super-admin sur la fiche administrateur du manager.
+  Tous les administrateurs voient la page « Partage » ; seuls ceux qui ont le droit activent le partage
+  (`DS_FEDERATION_SHARING_RIGHT=everyone` pour tous). Retirer le droit n'arrête pas les partages en place.
+- Carte « Partage avec une autre instance » dans la gestion de la démarche, dans une section « Partage ».
+- Démarche en brouillon : bouton on/off ; le partage est effectif à la publication et se désactive tant qu'elle
+  n'est pas publiée. Échec à la publication affiché sur la page, avec « Réessayer le partage ».
+- Démarche partagée : instance B, numéro de la démarche sur B, liens vers sa gestion et son adresse de dépôt sur B
+  (nouvelle requête `GET /shared_procedures/:shared_id`, numéro retenu à la création de la réplique).
+- Badges « Partagée », « Partagée (réplique) » et « Partage prévu » (administrateurs seulement) dans les listes
+  de démarches de l'administrateur et de l'instructeur.
+
 ## 0.11.5 (décision : justificatif refusé affiché comme erreur d'annotations)
 
 Aucune migration. Protocole inchangé (1.1).

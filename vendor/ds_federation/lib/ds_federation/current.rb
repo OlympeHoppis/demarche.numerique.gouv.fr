@@ -9,6 +9,8 @@ module DsFederation
     attribute :file_notes
     # Ancienne adresse des usagers dont l'adresse vient de changer ({ user_id => e-mail }), jointe aux images de dossiers.
     attribute :previous_user_emails
+    # États de partage des démarches, lus une fois par requête pour les badges (voir SharingStatus).
+    attribute :sharing_kinds
 
     def self.applying?
       !!applying
