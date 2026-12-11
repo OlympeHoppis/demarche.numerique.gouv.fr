@@ -2,7 +2,7 @@
 
 module DsFederation
   # Valeurs JSON lues telles qu'en base (sans les sérialiseurs de l'application) et forme stable pour comparer.
-  module JsonValue
+  module JsonbValue
     module_function
 
     # Colonne JSON d'un enregistrement, telle qu'en base.

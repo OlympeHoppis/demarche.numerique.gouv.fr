@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.11.3 (correctif : plus aucun envoi depuis la 0.6.0 dans DS)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- `JsonValue` (0.6.0) renommé `JsonbValue` : DS déclare l'acronyme JSON, son chargeur attendait donc `JSONValue`
+  dans `json_value.rb`. Toute image de démarche ou de dossier échouait (`NameError`, journalisée sans arrêter
+  l'action) : depuis la 0.6.0, rien ne partait vers l'instance partenaire.
+- Banc d'essai : acronymes de DS reproduits et essai de chargement complet de la gem, qui échoue avec l'ancien nom.
+- Après la mise à jour : renvoyer l'image de la démarche et des dossiers (voir README, « Rattrapage »).
+
 ## 0.11.2 (adresse e-mail non modifiable depuis le profil)
 
 Aucune migration. Protocole inchangé (1.1).

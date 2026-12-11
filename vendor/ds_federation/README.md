@@ -156,6 +156,15 @@ Variables facultatives (0.6.0) :
 | `DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED` | (vide) | Mutations GraphQL de démarche encore permises sur une réplique (noms séparés par des virgules, par ex. `webhookCreer`) |
 | `DS_FEDERATION_REPLICA_ADMIN_ALLOWED` | instructeurs, experts, exports | Écritures permises sur une réplique (expressions régulières sur le chemin après `/admin/procedures/<id>`, séparées par des virgules ; `none` = aucune) |
 
+## Rattrapage après la 0.11.3
+
+Entre la 0.6.0 et la 0.11.2, aucune image ne partait (voir CHANGELOG). Sur l'instance d'origine (A) :
+
+```bash
+bin/rails runner 'DsFederation::SharedProcedure.where(origin_instance_id: nil).active.find_each { DsFederation::Publisher.procedure_changed(_1.procedure, "procedure.revision_published", dedupe: false); DsFederation::DeliverJob.perform_now(_1.id) }'
+bin/rails "ds_federation:resync_dossiers[sp_...]"   # pour chaque démarche partagée, sur A puis sur B
+```
+
 ## Exploitation (0.6.0)
 
 - **Serveur web** : les envois d'événements contiennent des images de dossiers. Sur chaque instance, autoriser des corps
@@ -287,7 +296,7 @@ DS_FEDERATION_TEST_DATABASE_URL=postgres://postgres@localhost/ds_federation_test
 | `app/controllers/ds_federation/remote/` | API REST |
 | `lib/tasks/ds_federation_tasks.rake` | Tâches `keys:generate`, `status`, `instances:*`, `retry`, `resync_dossiers`, `deliver_pending`, `purge` |
 | `app/services/ds_federation/accounts.rb` | Comptes rapprochés par e-mail (usagers, instructeurs, experts, administrateurs) |
-| `app/services/ds_federation/json_value.rb` | Lecture des colonnes JSON brutes, forme stable et empreinte des images |
+| `app/services/ds_federation/jsonb_value.rb` | Lecture des colonnes JSON brutes, forme stable et empreinte des images |
 | `app/services/ds_federation/maintenance.rb` | Relance des files et purge des journaux |
 | `app/services/ds_federation/conflicts.rb` | Conflits sur un dossier : la version de l'origine l'emporte |
 | `lib/ds_federation/replica_guard.rb` | Réplique en consultation (refus des écritures d'administration) |

@@ -161,7 +161,7 @@ module DsFederation
         raw = champ.attributes_before_type_cast
         row = raw.slice(*(CHAMP_COLUMNS & columns))
         CHAMP_JSON_COLUMNS.each do |column|
-          row[column] = JsonValue.parse(raw[column]) if columns.include?(column)
+          row[column] = JsonbValue.parse(raw[column]) if columns.include?(column)
         end
         row["dossier_link_shared_id"] = DossierLinks.export_value(raw["value"]) if raw["type"] == DossierLinks::CHAMP_CLASS
         if REFERENTIEL_LIST_CHAMPS.include?(raw["type"]) && raw["value"].present?
@@ -191,7 +191,7 @@ module DsFederation
           "FROM geo_areas WHERE champ_id IN (?) ORDER BY id", champ_ids
         ])
       ).to_a.group_by { _1["champ_id"] }.transform_values do |rows|
-        rows.map { |r| r.except("champ_id").merge("geometry" => JsonValue.parse(r["geometry"]), "properties" => JsonValue.parse(r["properties"])) }
+        rows.map { |r| r.except("champ_id").merge("geometry" => JsonbValue.parse(r["geometry"]), "properties" => JsonbValue.parse(r["properties"])) }
       end
     end
 

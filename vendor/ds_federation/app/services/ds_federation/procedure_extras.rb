@@ -76,12 +76,12 @@ module DsFederation
     end
 
     def json_value(value)
-      JsonValue.parse_lenient(value)
+      JsonbValue.parse_lenient(value)
     end
 
     # Forme JSON stable (clés triées) pour comparer deux images.
     def normalize(value)
-      JsonValue.normalize(value)
+      JsonbValue.normalize(value)
     end
 
     # ---------------------------------------------------------------- import

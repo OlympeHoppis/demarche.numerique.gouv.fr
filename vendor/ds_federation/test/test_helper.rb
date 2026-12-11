@@ -29,6 +29,12 @@ admin.exec("CREATE DATABASE #{PG::Connection.quote_ident(db_name)}") if admin.ex
 admin.close
 
 require "ds_federation"
+
+# Acronymes de Démarches Numériques (config/initializers/inflections.rb) : un fichier json_value.rb y devient
+# JSONValue, pas JsonValue. Les reproduire ici fait échouer le chargement des noms incompatibles.
+ActiveSupport::Inflector.inflections(:en) do |inflect|
+  %w[AAH AEEH ARS API ASN1 IP JSON LLM OpenAI RIB RNA RNF URL SVA SVR FAQ FAQs OCR].each { inflect.acronym(_1) }
+end
 require_relative "support/fake_ds"
 
 module Dummy
