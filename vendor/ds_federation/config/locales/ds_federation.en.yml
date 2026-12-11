@@ -1,4 +1,6 @@
 en:
+  ds_federation:
+    replica_read_only: "This procedure is a replica: it can only be changed on its origin instance."
   activerecord:
     errors:
       messages:

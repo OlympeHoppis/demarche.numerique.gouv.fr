@@ -35,6 +35,7 @@ module DsFederation
 
     def build(procedure)
       revision = procedure.published_revision || procedure.draft_revision
+      shared = SharedProcedure.find_by(procedure_id: procedure.id)
       {
         format_version: FORMAT_VERSION,
         aasm_state: procedure.aasm_state.to_s,
@@ -44,6 +45,8 @@ module DsFederation
         service: procedure.service&.attributes&.slice(*SERVICE_ATTRIBUTES),
         groupe_instructeurs: procedure.groupe_instructeurs.map do |groupe|
           {
+            # Identifiant partagé : un groupe renommé est retrouvé sur l'autre instance (sinon : par libellé).
+            shared_id: shared&.origin_here? ? SharedRecord.for!(groupe, "sg", shared).shared_id : nil,
             label: groupe.label,
             closed: groupe.closed,
             defaut: groupe.id == procedure.defaut_groupe_instructeur_id,

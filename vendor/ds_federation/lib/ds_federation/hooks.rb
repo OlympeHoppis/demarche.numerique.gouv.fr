@@ -217,6 +217,8 @@ module DsFederation
         end
 
         {
+          # Groupes d'instructeurs (création, libellé, fermeture, règle de routage) : envoyés tout de suite.
+          "GroupeInstructeur" => ->(r) { [r.procedure_id] },
           "ContactInformation" => ->(r) { ::GroupeInstructeur.where(id: r.groupe_instructeur_id).pluck(:procedure_id) },
           "DossierSubmittedMessage" => ->(r) { ::ProcedureRevision.where(dossier_submitted_message_id: r.id).distinct.pluck(:procedure_id) },
           "Referentiel" => ->(r) { DsFederation::DsModels.procedure_ids_of_referentiel(r.id) },

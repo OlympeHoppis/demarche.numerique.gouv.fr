@@ -217,8 +217,9 @@ module DsFederation
 
     def sync_groupes!(procedure, administrateur)
       groupes = @snapshot["groupe_instructeurs"] || []
+      shared = SharedProcedure.find_by(procedure_id: procedure.id)
       groupes.each do |data|
-        groupe = procedure.groupe_instructeurs.find_or_create_by!(label: data["label"])
+        groupe = find_or_create_groupe!(procedure, shared, data)
         groupe.update_columns(closed: !!data["closed"])
         write_raw_json(groupe, "routing_rule", data["routing_rule"])
         ProcedureExtras.sync_contact_information!(groupe, data["contact_information"]) if data.key?("contact_information")
@@ -231,6 +232,21 @@ module DsFederation
       if defaut && defaut.instructeurs.empty? && administrateur.respond_to?(:instructeur) && administrateur.instructeur
         defaut.instructeurs << administrateur.instructeur
       end
+    end
+
+    # Groupe désigné par son identifiant partagé (renommage suivi), sinon par son libellé.
+    def find_or_create_groupe!(procedure, shared, data)
+      known = shared && SharedRecord.lookup(shared, data["shared_id"], "GroupeInstructeur")
+      groupe = known && procedure.groupe_instructeurs.find_by(id: known.record_id)
+      groupe ||= procedure.groupe_instructeurs.find_or_create_by!(label: data["label"])
+      groupe.update!(label: data["label"]) if groupe.label != data["label"]
+      if shared && data["shared_id"].present? && known.nil?
+        SharedRecord.find_or_create_by!(record_type: "GroupeInstructeur", record_id: groupe.id) do |r|
+          r.shared_procedure = shared
+          r.shared_id = data["shared_id"]
+        end
+      end
+      groupe
     end
 
     def sync_publication!(procedure, administrateur)

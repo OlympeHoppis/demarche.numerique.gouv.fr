@@ -1,4 +1,6 @@
 fr:
+  ds_federation:
+    replica_read_only: "Cette démarche est une réplique : elle se modifie uniquement sur son instance d’origine."
   activerecord:
     errors:
       messages:
