@@ -16,30 +16,6 @@ module DsFederation
       email.to_s.strip.downcase
     end
 
-    # Compte renommé quand l'usager a changé d'adresse (ou fusionné ses comptes) sur l'instance partenaire :
-    # seulement si le compte local porte l'ancienne adresse, que la nouvelle est libre ici et que le compte
-    # n'a aucun rôle d'agent (instructeur, expert, administrateur, gestionnaire). Sinon, le dossier est
-    # transféré vers un compte à la nouvelle adresse, comme avant. Désactivable : DS_FEDERATION_RENAME_ACCOUNTS=false.
-    def follow_email_change!(user, previous_email, new_email)
-      return false unless DsFederation.config.rename_accounts
-      previous_email = normalize(previous_email)
-      new_email = normalize(new_email)
-      return false if previous_email.blank? || new_email.blank? || previous_email == new_email
-      return false unless normalize(user.email) == previous_email
-      return false if ::User.where.not(id: user.id).exists?(email: new_email)
-      return false if agent?(user)
-
-      columns = { email: new_email }
-      columns[:unconfirmed_email] = nil if user.has_attribute?(:unconfirmed_email)
-      user.update_columns(columns)
-      Rails.logger.info("[ds_federation] compte usager #{user.id} renommé suite au changement d'adresse sur l'instance partenaire")
-      true
-    end
-
-    def agent?(user)
-      %i[instructeur expert administrateur gestionnaire].any? { user.respond_to?(_1) && user.public_send(_1).present? }
-    end
-
     # Dossiers partagés (déposés) d'un usager.
     def shared_dossiers(user_ids)
       procedure_ids = SharedProcedure.active.pluck(:procedure_id)

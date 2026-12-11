@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.11.1 (pas de changement de compte)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- Le renommage de compte de la 0.11.0 est retiré (`DS_FEDERATION_RENAME_ACCOUNTS` n'existe plus) : l'identité est
+  gérée par le fournisseur de connexion de chaque instance (Keycloak), un compte n'est jamais modifié depuis
+  l'instance partenaire.
+- Changement d'adresse ou fusion de comptes sur l'instance partenaire : le dossier reste au même compte local,
+  qui garde son adresse. La nouvelle adresse est retenue comme alias de ce compte (images suivantes, autres
+  dossiers du même usager reçus ensuite). Un vrai transfert à une autre personne change toujours le propriétaire.
+
 ## 0.11.0 (changement d'adresse e-mail d'un usager)
 
 Aucune migration. Protocole inchangé (1.1) ; une instance plus ancienne ignore la nouvelle clé de l'image

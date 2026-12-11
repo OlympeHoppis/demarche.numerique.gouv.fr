@@ -45,22 +45,7 @@ class AccountEmailTest < FederationTest
     assert_no_difference(-> { DsFederation::OutboxEvent.count }) { @user.update!(email: "nouvelle@example.org") }
   end
 
-  test "autre instance : le compte est renommé si la nouvelle adresse y est libre" do
-    DsFederation::Publisher.dossier_changed(@dossier, "application_submitted")
-    replica_procedure, replica = replica!
-    sd = "sd_#{SecureRandom.uuid}"
-    DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner, snapshot: received(last_snapshot, sd, "ancienne@example.org"))
-    owner = copy_owner(replica_procedure)
-
-    DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner,
-                                         snapshot: received(last_snapshot, sd, "nouvelle@example.org", "ancienne@example.org"))
-
-    assert_equal owner.id, copy_owner(replica_procedure).id
-    assert_equal "nouvelle@example.org", owner.reload.email
-    assert_equal 0, replica.outbox_events.count, "aucun renvoi pendant l'application"
-  end
-
-  test "autre instance : nouvelle adresse déjà prise, ancienne adresse absente ou compte d'agent : transfert sans renommage" do
+  test "autre instance : changement d'adresse, le dossier reste au même compte, qui n'est pas renommé" do
     DsFederation::Publisher.dossier_changed(@dossier, "application_submitted")
     replica_procedure, replica = replica!
     sd = "sd_#{SecureRandom.uuid}"
@@ -68,21 +53,32 @@ class AccountEmailTest < FederationTest
     apply.call("ancienne@example.org")
     owner = copy_owner(replica_procedure)
 
-    # Transfert à une autre personne (pas d'ancienne adresse) : nouveau compte, l'ancien garde son adresse.
-    apply.call("autre@example.org")
+    apply.call("nouvelle@example.org", "ancienne@example.org")
+    assert_equal owner.id, copy_owner(replica_procedure).id
+    assert_equal "ancienne@example.org", owner.reload.email, "le compte n'est jamais renommé"
+    assert_not User.exists?(email: "nouvelle@example.org")
+
+    # Images suivantes (sans ancienne adresse) : toujours le même compte.
+    apply.call("nouvelle@example.org")
+    assert_equal owner.id, copy_owner(replica_procedure).id
+    assert_equal 0, replica.outbox_events.count, "aucun renvoi pendant l'application"
+
+    # Autre dossier du même usager, reçu ensuite avec la nouvelle adresse : même compte.
+    other = received(last_snapshot, "sd_#{SecureRandom.uuid}", "nouvelle@example.org")
+    copy = DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner, snapshot: other)
+    assert_equal owner.id, copy.user_id
+  end
+
+  test "autre instance : vrai transfert (sans ancienne adresse), le dossier change de compte" do
+    DsFederation::Publisher.dossier_changed(@dossier, "application_submitted")
+    replica_procedure, replica = replica!
+    sd = "sd_#{SecureRandom.uuid}"
+    DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner, snapshot: received(last_snapshot, sd, "ancienne@example.org"))
+    owner = copy_owner(replica_procedure)
+
+    DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner, snapshot: received(last_snapshot, sd, "autre@example.org"))
     assert_equal "autre@example.org", copy_owner(replica_procedure).email
     assert_equal "ancienne@example.org", owner.reload.email
-
-    # Nouvelle adresse déjà utilisée ici : le dossier va au compte existant.
-    existing = User.create!(email: "prise@example.org")
-    apply.call("prise@example.org", "autre@example.org")
-    assert_equal existing.id, copy_owner(replica_procedure).id
-
-    # Compte d'agent : jamais renommé.
-    DsFederation::Accounts.stub(:agent?, true) do
-      apply.call("agent@example.org", "prise@example.org")
-    end
-    assert_equal "prise@example.org", existing.reload.email
   end
 
   test "fusion de comptes : les dossiers déplacés partent avec l'ancienne adresse" do
@@ -91,13 +87,5 @@ class AccountEmailTest < FederationTest
 
     assert_equal "principal@example.org", last_snapshot["user_email"]
     assert_equal "usager@example.org", last_snapshot["user_previous_email"]
-  end
-
-  test "DS_FEDERATION_RENAME_ACCOUNTS=false : pas de renommage" do
-    DsFederation.config.rename_accounts = false
-    user = User.create!(email: "a@example.org")
-    assert_not DsFederation::Accounts.follow_email_change!(user, "a@example.org", "b@example.org")
-  ensure
-    DsFederation.config.rename_accounts = true
   end
 end
