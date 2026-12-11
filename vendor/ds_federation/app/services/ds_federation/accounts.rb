@@ -16,6 +16,24 @@ module DsFederation
       email.to_s.strip.downcase
     end
 
+    # Dossiers partagés (déposés) d'un usager.
+    def shared_dossiers(user_ids)
+      procedure_ids = SharedProcedure.active.pluck(:procedure_id)
+      return ::Dossier.none if procedure_ids.empty?
+
+      ::Dossier.where(user_id: user_ids, revision_id: ::ProcedureRevision.where(procedure_id: procedure_ids).select(:id))
+               .where.not(state: "brouillon")
+    end
+
+    # Renvoie tout de suite les dossiers partagés concernés, avec l'ancienne adresse.
+    def resend_dossiers!(dossier_ids, user_id, previous_email)
+      return if dossier_ids.empty?
+
+      Current.set(previous_user_emails: { user_id => previous_email }) do
+        ::Dossier.where(id: dossier_ids).find_each { Publisher.dossier_changed(_1, "user_email_changed") }
+      end
+    end
+
     def find_or_create_user!(email)
       email = normalize(email)
       raise Failure, "adresse e-mail absente" if email.blank?

@@ -3,7 +3,7 @@
 Gem Rails (engine) qui ajoute à Démarches Numériques les **démarches partagées** entre deux instances,
 sans modifier le code de l'application. Spécification : voir le document « Démarches partagées entre instances ».
 
-**Version 0.10.0 = lots 1 à 5 + revue de code + règles du 10 décembre + API des fichiers + contrôle des dépôts + API GraphQL** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
+**Version 0.11.2 = lots 1 à 5 + revue de code + règles du 10 décembre + API des fichiers + contrôle des dépôts + API GraphQL + changement d'adresse des usagers** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 
@@ -79,6 +79,13 @@ Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à o
   - Sur l'origine, une création ou modification de groupe d'instructeurs part tout de suite ; un groupe renommé
     est renommé sur la réplique.
 
+- 0.11.0 : changement d'adresse e-mail d'un usager.
+  - Adresse changée ou comptes fusionnés : ses dossiers partagés partent tout de suite, avec l'ancienne adresse.
+  - 0.11.1 : l'autre instance ne modifie aucun compte (identité gérée par le fournisseur de connexion, Keycloak) :
+    le dossier reste au même compte local, la nouvelle adresse étant retenue comme alias. Un vrai transfert à une
+    autre personne change toujours le propriétaire.
+  - 0.11.2 : le changement d'adresse depuis le profil DN est refusé sur chaque instance (adresse gérée par Keycloak).
+
 Volontairement non synchronisés : modifications faites sur la réplique de la démarche, liste des experts et rattachement des instructeurs aux groupes (propres à chaque instance), suivi des dossiers par les instructeurs. Partage d'une démarche ayant déjà des dossiers et arrêt du partage : lot suivant.
 
 ## Dossiers (lot 3a)
@@ -145,6 +152,7 @@ Variables facultatives (0.6.0) :
 | `DS_FEDERATION_MAX_BATCH_BYTES` | `5242880` (5 Mo) | Taille maximale d'un envoi d'événements |
 | `DS_FEDERATION_ALLOW_HTTP` | `false` | Autorise l'appairage en `http://` en production (essais seulement) |
 | `DS_FEDERATION_UPLOAD_POLICY` | `shared` | Règles des fichiers appliquées aux dépôts dans l'interface pour les démarches partagées ; `off` = désactivé |
+| `DS_FEDERATION_PROFILE_EMAIL_CHANGE` | `blocked` | Changement d'adresse e-mail depuis le profil DN refusé (adresse gérée par Keycloak) ; `allowed` pour le permettre. Actif même fédération désactivée |
 | `DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED` | (vide) | Mutations GraphQL de démarche encore permises sur une réplique (noms séparés par des virgules, par ex. `webhookCreer`) |
 | `DS_FEDERATION_REPLICA_ADMIN_ALLOWED` | instructeurs, experts, exports | Écritures permises sur une réplique (expressions régulières sur le chemin après `/admin/procedures/<id>`, séparées par des virgules ; `none` = aucune) |
 

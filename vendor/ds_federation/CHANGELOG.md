@@ -1,5 +1,39 @@
 # Journal des versions
 
+## 0.11.2 (adresse e-mail non modifiable depuis le profil)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- L'adresse e-mail des comptes est gérée par le fournisseur de connexion (Keycloak) : le changement d'adresse depuis
+  le profil DN (`PATCH /update_email`) et l'acceptation d'une fusion demandée par ce biais (`POST /accept_merge`)
+  sont refusés, avec un message (fr/en) et un retour au profil. Le formulaire reste affiché.
+- Actif même si la fédération est désactivée ; `DS_FEDERATION_PROFILE_EMAIL_CHANGE=allowed` pour le permettre.
+- 2 essais de plus (80 au total).
+
+## 0.11.1 (pas de changement de compte)
+
+Aucune migration. Protocole inchangé (1.1).
+
+- Le renommage de compte de la 0.11.0 est retiré (`DS_FEDERATION_RENAME_ACCOUNTS` n'existe plus) : l'identité est
+  gérée par le fournisseur de connexion de chaque instance (Keycloak), un compte n'est jamais modifié depuis
+  l'instance partenaire.
+- Changement d'adresse ou fusion de comptes sur l'instance partenaire : le dossier reste au même compte local,
+  qui garde son adresse. La nouvelle adresse est retenue comme alias de ce compte (images suivantes, autres
+  dossiers du même usager reçus ensuite). Un vrai transfert à une autre personne change toujours le propriétaire.
+
+## 0.11.0 (changement d'adresse e-mail d'un usager)
+
+Aucune migration. Protocole inchangé (1.1) ; une instance plus ancienne ignore la nouvelle clé de l'image
+(`user_previous_email`) et transfère le dossier comme avant.
+
+- Adresse changée (après confirmation) ou comptes fusionnés : les dossiers partagés déposés de l'usager partent
+  tout de suite, avec l'ancienne adresse.
+- Sur l'autre instance, le compte qui porte l'ancienne adresse est renommé, si la nouvelle adresse y est libre et
+  si le compte n'a aucun rôle d'agent (instructeur, expert, administrateur, gestionnaire). L'usager garde son mot
+  de passe et tous ses dossiers. Sinon, transfert vers un compte à la nouvelle adresse, comme avant.
+  `DS_FEDERATION_RENAME_ACCOUNTS=false` désactive le renommage.
+- 6 essais de plus (79 au total).
+
 ## 0.10.0 (API GraphQL de DS et démarches partagées)
 
 Aucune migration. Protocole inchangé (1.1). Une réplique en 0.9.0 lit les images d'une origine en 0.10.0 (le

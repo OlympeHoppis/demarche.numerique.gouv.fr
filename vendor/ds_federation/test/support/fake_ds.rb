@@ -84,6 +84,14 @@ end
 
 class User < ActiveRecord::Base
   attr_accessor :password
+
+  # Équivalent réduit de User#merge : DS déplace les dossiers sans callback puis supprime l'ancien compte.
+  def merge(old_user)
+    transaction do
+      Dossier.where(user_id: old_user.id).update_all(user_id: id)
+      old_user.destroy
+    end
+  end
 end
 
 class ProcedureRevision < ActiveRecord::Base

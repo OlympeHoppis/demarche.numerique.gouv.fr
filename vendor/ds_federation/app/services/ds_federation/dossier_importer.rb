@@ -47,7 +47,7 @@ module DsFederation
             return dossier
           end
 
-          update_dossier!(dossier, procedure)
+          update_dossier!(dossier, procedure, record)
           sync_individual!(dossier)
           sync_etablissement!(dossier)
           sync_champs!(dossier)
@@ -72,20 +72,20 @@ module DsFederation
     def create_dossier!(procedure)
       revision = procedure.published_revision || procedure.draft_revision
       check_state!(@snapshot.dig("attributes", "state"))
-      dossier = ::Dossier.new(revision: revision, user: find_or_create_user, state: @snapshot.dig("attributes", "state"))
+      dossier = ::Dossier.new(revision: revision, user: aliased_owner || find_or_create_user, state: @snapshot.dig("attributes", "state"))
       dossier.save!(validate: false)
       dossier
     end
 
-    def update_dossier!(dossier, procedure)
+    def update_dossier!(dossier, procedure, record)
       columns = ::Dossier.column_names
       attributes = (@snapshot["attributes"] || {}).select { |k, _| columns.include?(k) && DossierSnapshot::DOSSIER_ATTRIBUTES.include?(k) }
       check_state!(attributes["state"]) if attributes.key?("state")
       groupe = procedure.groupe_instructeurs.find_by(label: @snapshot["groupe_instructeur_label"]) || procedure.defaut_groupe_instructeur
       attributes["groupe_instructeur_id"] = groupe&.id if columns.include?("groupe_instructeur_id")
       attributes["updated_at"] = Time.current
-      # Transfert du dossier à un autre usager : le propriétaire suit l'image.
-      user = find_or_create_user
+      # Transfert du dossier à un autre usager : le propriétaire suit l'image (sauf changement d'adresse, voir owner_for).
+      user = owner_for(dossier, record)
       attributes["user_id"] = user.id if dossier.user_id != user.id
       dossier.update_columns(attributes)
     end
@@ -94,6 +94,39 @@ module DsFederation
     def check_state!(state)
       states = ::Dossier.respond_to?(:aasm) ? ::Dossier.aasm.states.map { _1.name.to_s } : nil
       raise Failure, "état de dossier inconnu : #{state.to_s.first(40)}" if states && !states.include?(state.to_s)
+    end
+
+    # Les comptes ne changent jamais à cause d'un changement d'adresse fait sur l'autre instance (l'identité est
+    # gérée par le fournisseur de connexion de chaque instance, par ex. Keycloak) : le dossier reste à son
+    # propriétaire, et la nouvelle adresse est retenue comme alias de ce compte pour ce dossier.
+    # Un vrai transfert (autre personne, sans ancienne adresse) change toujours le propriétaire.
+    def owner_for(dossier, record)
+      owner = dossier.user
+      return aliased_owner || find_or_create_user if owner.nil?
+
+      email = Accounts.normalize(@snapshot["user_email"])
+      return owner if Accounts.normalize(owner.email) == email
+
+      aliases = Array(record.version_vector.to_h["user_email_aliases"])
+      previous = Accounts.normalize(@snapshot["user_previous_email"])
+      if previous.present? && (Accounts.normalize(owner.email) == previous || aliases.include?(previous))
+        record.update_columns(version_vector: record.version_vector.to_h.merge("user_email_aliases" => (aliases + [email]).uniq))
+        return owner
+      end
+      return owner if aliases.include?(email)
+
+      aliased_owner || find_or_create_user
+    end
+
+    # Compte local déjà associé à cette adresse par un changement d'adresse reçu (autre dossier du même usager).
+    def aliased_owner
+      email = Accounts.normalize(@snapshot["user_email"])
+      return nil if email.blank?
+
+      record = SharedRecord.where(record_type: "Dossier")
+                           .where("version_vector -> 'user_email_aliases' @> ?::jsonb", [email].to_json)
+                           .order(:id).last
+      record && ::Dossier.find_by(id: record.record_id)&.user
     end
 
     def find_or_create_user
