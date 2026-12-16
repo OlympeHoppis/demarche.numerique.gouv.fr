@@ -1,0 +1,7 @@
+-I spec
+-I vendor/ds_federation/spec
+--require ds_federation_env
+--require rails_helper
+--require ds_federation_spec_helper
+--default-path vendor/ds_federation/spec
+--color
