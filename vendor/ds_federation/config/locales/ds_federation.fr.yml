@@ -1,4 +1,8 @@
 fr:
+  helpers:
+    label:
+      administrateur:
+        ds_federation_sharing_right: "Partage de démarches"
   ds_federation:
     profile_email_locked: "L’adresse e-mail de votre compte est gérée par votre fournisseur de connexion : elle ne peut pas être modifiée ici."
     replica_read_only: "Cette démarche est une réplique : elle se modifie uniquement sur son instance d’origine."

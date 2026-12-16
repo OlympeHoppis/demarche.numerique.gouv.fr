@@ -1,0 +1,15 @@
+<%# Droit de partage d'un administrateur (fiche administrateur du manager). %>
+<div id="ds-federation-sharing-right">
+  <% if field.granted? %>
+    <p>
+      <strong>Autorisé</strong>
+      depuis le <%= l(field.data.created_at, format: "%d/%m/%Y") %><%= " par #{field.data.granted_by}" if field.data.granted_by.present? %>.
+    </p>
+    <%= button_to "Retirer le droit de partage", ds_federation_manager_sharing_right_path(field.administrateur), method: :delete, class: "button button--danger",
+      data: { confirm: "Retirer le droit de partage ? Les démarches déjà partagées le restent." } %>
+  <% else %>
+    <p><strong>Non autorisé</strong></p>
+    <%= button_to "Autoriser le partage de démarches", ds_federation_manager_sharing_right_path(field.administrateur), method: :post, class: "button" %>
+  <% end %>
+  <p style="color:#7b808c">Ce droit permet à l'administrateur d'activer le partage de ses démarches avec une autre instance. Tous les administrateurs voient la section « Partage ». Le retirer n'arrête pas les partages en place.</p>
+</div>

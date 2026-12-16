@@ -24,6 +24,25 @@ module DsFederation
       origin_instance_id.nil?
     end
 
+    # Racine web de l'instance partenaire (https://hote), déduite de l'adresse de son API.
+    def partner_base_url
+      uri = URI.parse(partner_instance.api_url)
+      port = uri.port == uri.default_port ? "" : ":#{uri.port}"
+      "#{uri.scheme}://#{uri.host}#{port}"
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    # Page d'administration de la démarche sur l'instance partenaire.
+    def partner_admin_url
+      "#{partner_base_url}/admin/procedures/#{remote_procedure_id}" if remote_procedure_id && partner_base_url
+    end
+
+    # Adresse de dépôt des dossiers sur l'instance partenaire.
+    def partner_public_url
+      "#{partner_base_url}/commencer/#{remote_procedure_path}" if remote_procedure_path.present? && partner_base_url
+    end
+
     # Réserve le prochain numéro de séquence (verrou de ligne : ordre strict, sans trou).
     def next_sequence!
       with_lock do

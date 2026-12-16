@@ -19,6 +19,7 @@ require "ds_federation/hooks"
 require "ds_federation/type_champ_masking"
 require "ds_federation/upload_policy"
 require "ds_federation/graphql_guard"
+require "ds_federation/admin_views"
 require "ds_federation/engine"
 
 module DsFederation

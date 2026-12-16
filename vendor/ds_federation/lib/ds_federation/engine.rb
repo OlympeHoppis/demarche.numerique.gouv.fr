@@ -21,6 +21,10 @@ module DsFederation
           # Page « Partage » d'une démarche, à côté des pages d'administration existantes.
           get "admin/procedures/:procedure_id/partage", to: "ds_federation_admin/shares#show", as: :ds_federation_procedure_share
           post "admin/procedures/:procedure_id/partage", to: "ds_federation_admin/shares#create"
+
+          # Droit de partage d'un administrateur, depuis sa fiche du manager.
+          post "manager/administrateurs/:administrateur_id/partage", to: "ds_federation_manager/sharing_rights#create", as: :ds_federation_manager_sharing_right
+          delete "manager/administrateurs/:administrateur_id/partage", to: "ds_federation_manager/sharing_rights#destroy"
         end
       end
     end
@@ -49,6 +53,8 @@ module DsFederation
       DsFederation::UploadPolicy.install! if DsFederation.enabled?
       # Réplique : mutations GraphQL de démarche refusées (voir GraphqlGuard).
       DsFederation::GraphqlGuard.install! if DsFederation.enabled?
+      # Carte « Partage », badges des listes, droit de partage dans le manager (voir AdminViews).
+      DsFederation::AdminViews.install! if DsFederation.enabled?
       # Indépendant du partage : s'applique même si la fédération est désactivée.
       DsFederation::TypeChampMasking.install!
     end
