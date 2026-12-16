@@ -297,17 +297,22 @@ Le processus de test joue l'instance A (`instance-a.test`, partage activé) ; l'
 ce que A envoie à B est intercepté (WebMock) et enregistré, ce que B envoie à A est une vraie requête signée avec la
 clé de B, jouée sur l'API de A. Les tables de la gem sont créées dans la base de test de DN si elles manquent.
 
-Parcours couverts :
+Parcours couverts (24 scénarios, 6 fichiers) :
 
-- page « Partage » : carte dans la gestion de la démarche, page sans le droit de partage (bouton désactivé) ;
-- droit de partage donné puis retiré par un super-admin dans le manager ;
-- brouillon : partage activé puis désactivé (badge « Partage prévu », rien envoyé à B) ;
-- publication depuis l'écran de DN : réplique demandée à B, numéro et liens de B affichés ; refus de B sans blocage
-  de la publication, puis « Réessayer le partage » ;
-- démarche partagée depuis A : l'instructeur passe le dossier en instruction et écrit à l'usager, B reçoit le dossier à jour ;
-- démarche partagée depuis B : B crée la réplique par l'API et envoie un dossier, l'instructeur de A le voit,
-  l'instruit, et B reçoit la décision ;
-- réplique en consultation : modification de la démarche refusée à l'administrateur de A.
+- `partage_demarche_spec.rb` : carte et page « Partage », droit de partage dans le manager, brouillon (partage
+  activé puis désactivé), publication depuis l'écran de DN avec création de la réplique sur B, refus de B puis
+  « Réessayer le partage » ;
+- `synchronisation_dossiers_spec.rb` : A → B (passage en instruction, message), B → A (réplique créée par l'API,
+  dossier reçu puis instruit sur A), réplique en consultation pour l'administrateur ;
+- `avis_experts_spec.rb` : demande d'avis et réponse de l'expert (pièce jointe comprise) dans les deux sens, expert
+  invité sur B qui répond sur A ;
+- `pieces_jointes_spec.rb` : PDF d'un message téléchargé par B via l'API des fichiers (requête signée seulement),
+  fichier Word refusé au dépôt, fichiers de B récupérés par A (Word écarté et signalé sur la page « Partage ») ;
+- `etiquettes_et_cloture_spec.rb` : étiquettes dans les deux sens, clôture faite sur A envoyée à B, clôture et
+  réouverture venues de B, clôture refusée à l'administrateur de la réplique ;
+- `regles_et_gardes_spec.rb` : conflit (l'instance d'origine l'emporte, le message de B est gardé), changement
+  d'adresse refusé dans le profil, adresse changée chez le fournisseur de connexion dans les deux sens, API GraphQL
+  (refus sur la réplique, modification envoyée depuis l'origine), types de champ masqués dans l'éditeur.
 
 Depuis la racine de Démarches Numériques (même préparation que ses tests système : base de test, `bun install`, assets) :
 
