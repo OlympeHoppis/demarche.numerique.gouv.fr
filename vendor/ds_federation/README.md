@@ -287,6 +287,38 @@ bundle install
 DS_FEDERATION_TEST_DATABASE_URL=postgres://postgres@localhost/ds_federation_test bundle exec rake test
 ```
 
+## Tests fonctionnels dans Démarches Numériques (0.12.1)
+
+Le dossier `spec/system/` contient des tests de bout en bout joués dans le vrai Démarches Numériques, sur le modèle
+de ses propres tests système (`spec/system`, RSpec + Capybara) : vraies pages, vrais modèles, vraies routes, base de
+test et seeds de DN. Ils ne modifient ni n'exécutent les tests de DN, et DN ne les exécute pas avec les siens.
+
+Le processus de test joue l'instance A (`instance-a.test`, partage activé) ; l'instance B (`instance-b.test`) est simulée :
+ce que A envoie à B est intercepté (WebMock) et enregistré, ce que B envoie à A est une vraie requête signée avec la
+clé de B, jouée sur l'API de A. Les tables de la gem sont créées dans la base de test de DN si elles manquent.
+
+Parcours couverts :
+
+- page « Partage » : carte dans la gestion de la démarche, page sans le droit de partage (bouton désactivé) ;
+- droit de partage donné puis retiré par un super-admin dans le manager ;
+- brouillon : partage activé puis désactivé (badge « Partage prévu », rien envoyé à B) ;
+- publication depuis l'écran de DN : réplique demandée à B, numéro et liens de B affichés ; refus de B sans blocage
+  de la publication, puis « Réessayer le partage » ;
+- démarche partagée depuis A : l'instructeur passe le dossier en instruction et écrit à l'usager, B reçoit le dossier à jour ;
+- démarche partagée depuis B : B crée la réplique par l'API et envoie un dossier, l'instructeur de A le voit,
+  l'instruit, et B reçoit la décision ;
+- réplique en consultation : modification de la démarche refusée à l'administrateur de A.
+
+Depuis la racine de Démarches Numériques (même préparation que ses tests système : base de test, `bun install`, assets) :
+
+```bash
+bundle exec rspec --options vendor/ds_federation/spec/dn.rspec
+```
+
+Un seul fichier : `bundle exec rspec --options vendor/ds_federation/spec/dn.rspec vendor/ds_federation/spec/system/partage_demarche_spec.rb`.
+Les scénarios passent par le pilote `rack_test` (sans navigateur), comme les tests système de DN qui ne demandent pas
+de JavaScript.
+
 ## Comportements vérifiés (deux instances Rails 8.1 locales)
 
 - appairage et ping signé ; refus tant que l'autre côté n'a pas approuvé (401) ;

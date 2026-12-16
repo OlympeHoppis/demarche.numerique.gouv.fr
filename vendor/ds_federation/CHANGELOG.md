@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 0.12.1 (tests fonctionnels dans Démarches Numériques)
+
+Aucune migration. Protocole inchangé (1.2).
+
+- Tests de bout en bout dans le vrai Démarches Numériques (`spec/system/`, RSpec + Capybara, voir README,
+  « Tests fonctionnels ») : page « Partage », droit de partage, publication, synchronisation des dossiers A → B et
+  B → A, réplique en consultation. Aucun test de DN n'est modifié.
+- Correction : avec la 0.12.0 activée, Démarches Numériques ne démarrait plus en développement et en test
+  (`undefined method 'current_user' for class 'ApplicationController'`). La carte « Partage » chargeait le contrôleur
+  de la gestion des démarches avant les routes, donc avant que Devise ne définisse `current_user`. L'accroche est
+  maintenant posée une fois les routes chargées.
+- Correction : la carte « Partage » et les badges de la liste des démarches de l'administrateur n'apparaissaient
+  jamais. Les pages HAML de DN écrivent `class='fr-h6'` (apostrophes) et la gem ne reconnaissait que `class="fr-h6"`.
+
 ## 0.12.0 (page « Partage » revue)
 
 Migration : `bin/rails ds_federation:install:migrations && bin/rails db:migrate` (2 tables, 2 colonnes, sur les deux
