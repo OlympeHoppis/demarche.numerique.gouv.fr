@@ -54,43 +54,16 @@ describe "Synchronisation des dossiers entre les instances" do
   end
 
   context "démarche partagée depuis B (réplique sur A)" do
-    let(:shared_id) { "sp_#{SecureRandom.uuid}" }
-
-    # Ce que B envoie : l'image de sa démarche (ici celle de `procedure`, sur laquelle B s'appuie).
-    def create_replica!
-      status, json = partner_request(:post, "/api/federation/shared_procedures",
-                                     { shared_id:, snapshot: DsFederation::ProcedureSnapshot.build(procedure) })
-      expect(status).to eq(201), json.inspect
-      Procedure.find(json.fetch("procedure_id"))
-    end
-
-    # Image d'un dossier tel que B l'enverrait : identifiants partagés propres à B.
-    def dossier_from_partner(template, message:)
-      snapshot = DsFederation::DossierSnapshot.build(template, "sd_#{SecureRandom.uuid}").as_json
-      snapshot["commentaires"] = [
-        {
-          "shared_id" => "sm_#{SecureRandom.uuid}", "body" => message, "author_kind" => "usager_ou_systeme",
-          "email" => template.user.email, "created_at" => Time.current.as_json, "updated_at" => Time.current.as_json, "attachments" => [],
-        },
-      ]
-      snapshot
-    end
-
     scenario "B crée la réplique et envoie un dossier : l'instructeur de A le voit et l'instruit, B reçoit la décision" do
-      replica = create_replica!
-      shared = DsFederation::SharedProcedure.find_by!(shared_id:)
+      replica, shared = create_replica_from_partner!(procedure)
       expect(shared.origin_instance).to eq(partner)
       expect(replica.administrateurs).to include(administrateur)
 
       template = create(:dossier, :en_construction, :with_individual, :with_populated_champs, procedure:)
       DsFederation::DsModels.champ_class.where(dossier_id: template.id, private: false).sole.update_column(:value, "Les amis du quartier")
-      snapshot = dossier_from_partner(template, message: "Dossier déposé sur l'instance B")
+      snapshot = partner_dossier_snapshot(template, commentaires: [{ body: "Dossier déposé sur l'instance B" }])
 
-      status, json = partner_request(:post, "/api/federation/shared_procedures/#{shared_id}/events",
-                                     { events: [partner_event(shared, 1, type: "dossier.application_submitted", payload: { snapshot: })] })
-      expect(status).to eq(200)
-      expect(json["results"].map { it["status"] }).to eq(["accepted"])
-      apply_received(shared)
+      expect(send_from_partner(shared, ["dossier.application_submitted", { snapshot: }])).to eq(["accepted"])
       expect(shared.inbox_events.pluck(:status)).to eq(["applied"])
 
       copy = Dossier.joins(:revision).find_by!(procedure_revisions: { procedure_id: replica.id })
@@ -116,7 +89,7 @@ describe "Synchronisation des dossiers entre les instances" do
     end
 
     scenario "sur A, la réplique est en consultation pour l'administrateur" do
-      replica = create_replica!
+      replica, = create_replica_from_partner!(procedure)
       login_as administrateur.user, scope: :user
 
       visit ds_federation_procedure_share_path(replica)

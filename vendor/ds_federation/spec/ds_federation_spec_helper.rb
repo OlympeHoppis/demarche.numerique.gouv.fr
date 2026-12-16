@@ -26,7 +26,7 @@ module DsFederationSpecHelpers
 
   # Instance B telle qu'elle répondrait : enregistre ce que A lui envoie et accepte tout.
   class FakePartner
-    attr_reader :replicas, :events
+    attr_reader :replicas, :events, :files
     attr_accessor :replica_procedure_id, :replica_path, :refuse_replica_with
 
     def initialize
@@ -34,6 +34,17 @@ module DsFederationSpecHelpers
       @events = []
       @replica_procedure_id = 4087
       @replica_path = "demarche-partagee"
+      @files = {}
+    end
+
+    # Fichier que B met à disposition (API /api/file de B). Renvoie sa description, à mettre dans une image de dossier.
+    def serve_file(name:, filename:, content:, content_type:)
+      token = "jeton-b-#{SecureRandom.hex(8)}"
+      files[token] = { filename:, content: content.b, content_type: }
+      {
+        "name" => name, "signed_id" => token, "filename" => filename, "content_type" => content_type,
+        "byte_size" => content.bytesize, "checksum" => Digest::MD5.base64digest(content),
+      }
     end
 
     def install!(spec)
@@ -43,6 +54,8 @@ module DsFederationSpecHelpers
         json(200, procedure_id: replica_procedure_id, path: replica_path)
       end
       spec.stub_request(:post, %r{\A#{Regexp.escape(base)}/shared_procedures/[^/]+/events\z}).to_return { |request| receive_events(request) }
+      file_base = "http://instance-b.test#{DsFederation.config.file_mount_path}"
+      spec.stub_request(:get, %r{\A#{Regexp.escape(file_base)}/[^/]+/(metadata|content)\z}).to_return { |request| file_response(request) }
     end
 
     def event_types = events.map { it["type"] }
@@ -67,6 +80,18 @@ module DsFederationSpecHelpers
       json(200, results: received.map { { event_id: it["event_id"], status: "accepted" } })
     end
 
+    def file_response(request)
+      token, part = request.uri.path.split("/").last(2)
+      file = files[CGI.unescape(token)] or return json(404, error: "file_not_found")
+      sha256 = Digest::SHA256.hexdigest(file[:content])
+      if part == "metadata"
+        json(200, filename: file[:filename], content_type: file[:content_type], byte_size: file[:content].bytesize,
+                  sha256:, checksum_md5: Digest::MD5.base64digest(file[:content]))
+      else
+        { status: 200, body: file[:content], headers: { "Content-Type" => file[:content_type], "X-Content-SHA256" => sha256 } }
+      end
+    end
+
     def json(status, payload)
       { status:, body: JSON.generate(payload), headers: { "Content-Type" => "application/json" } }
     end
@@ -82,15 +107,19 @@ module DsFederationSpecHelpers
     @fake_partner ||= FakePartner.new.tap { it.install!(self) }
   end
 
-  # Requête de B vers l'API de A, signée avec la clé de B. Renvoie [statut HTTP, JSON].
-  def partner_request(method, path, payload = nil)
+  # Requête de B vers l'API de A, signée avec la clé de B. Renvoie [statut HTTP, JSON] (ou le corps brut, raw: true).
+  def partner_request(method, path, payload = nil, raw: false, signed: true)
     body = payload ? JSON.generate(payload) : ""
     audience = DsFederation.config.instance_id
     token = as_partner { DsFederation::Token.issue(audience:, method:, path:, body:) }
     session = ActionDispatch::Integration::Session.new(Rails.application)
-    headers = { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json", "Accept" => "application/json" }
+    headers = { "Content-Type" => "application/json", "Accept" => raw ? "*/*" : "application/json" }
+    headers["Authorization"] = "Bearer #{token}" if signed
     session.process(method, path, params: body, headers:)
-    [session.response.status, session.response.body.present? ? JSON.parse(session.response.body) : {}]
+    response = session.response
+    return [response.status, response.body] if raw
+
+    [response.status, response.body.present? ? (JSON.parse(response.body) rescue { "raw" => response.body }) : {}]
   end
 
   def as_partner
@@ -110,6 +139,46 @@ module DsFederationSpecHelpers
       "shared_procedure_id" => shared.shared_id, "origin_instance" => PARTNER_ID, "sequence" => sequence,
       "type" => type, "payload" => payload,
     }
+  end
+
+  # B crée sur A la réplique de sa démarche. L'image envoyée est celle de `procedure`, qui joue la démarche de B.
+  def create_replica_from_partner!(procedure, shared_id: "sp_#{SecureRandom.uuid}")
+    status, json = partner_request(:post, "/api/federation/shared_procedures",
+                                   { shared_id:, snapshot: DsFederation::ProcedureSnapshot.build(procedure) })
+    raise "réplique refusée par A : HTTP #{status} #{json}" unless status == 201
+
+    [Procedure.find(json.fetch("procedure_id")), DsFederation::SharedProcedure.find_by!(shared_id:)]
+  end
+
+  # Image d'un dossier telle que B l'enverrait, faite à partir d'un dossier local (`template`),
+  # avec des identifiants partagés propres à B. Messages et avis donnés à part (identifiants de B).
+  def partner_dossier_snapshot(template, commentaires: [], avis: [])
+    now = Time.current.as_json
+    snapshot = DsFederation::DossierSnapshot.build(template, "sd_#{SecureRandom.uuid}").as_json
+    snapshot["commentaires"] = commentaires.map do |commentaire|
+      {
+        "shared_id" => "sm_#{SecureRandom.uuid}", "author_kind" => "usager_ou_systeme", "email" => template.user.email,
+        "created_at" => now, "updated_at" => now, "attachments" => [],
+      }.merge(commentaire.deep_stringify_keys)
+    end
+    snapshot["avis"] = avis.map do |data|
+      {
+        "shared_id" => "sa_#{SecureRandom.uuid}", "confidentiel" => false, "claimant_type" => "Instructeur",
+        "created_at" => now, "updated_at" => now, "files" => [],
+      }.merge(data.deep_stringify_keys)
+    end
+    snapshot
+  end
+
+  # B envoie des événements ([type, payload]…) à A, qui les reçoit puis les applique. Renvoie les statuts de réception.
+  def send_from_partner(shared, *events)
+    @partner_sequences ||= Hash.new { |hash, id| hash[id] = shared.inbox_events.maximum(:sequence).to_i }
+    bodies = events.map { |type, payload| partner_event(shared, @partner_sequences[shared.id] += 1, type:, payload:) }
+    status, json = partner_request(:post, "/api/federation/shared_procedures/#{shared.shared_id}/events", { events: bodies })
+    raise "événements refusés par A : HTTP #{status} #{json}" unless status == 200
+
+    apply_received(shared)
+    json["results"].map { it["status"] }
   end
 
   # Envoi à B de ce qui attend dans la file de A (ce que fait Sidekiq en production).
