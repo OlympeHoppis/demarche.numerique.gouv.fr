@@ -58,5 +58,10 @@ module DsFederation
       # Indépendant du partage : s'applique même si la fédération est désactivée.
       DsFederation::TypeChampMasking.install!
     end
+
+    # Carte « Partage » : accroche du contrôleur de DN, posée une fois les routes chargées (voir AdminViews.routes_loaded!).
+    config.after_routes_loaded do
+      DsFederation::AdminViews.routes_loaded! if DsFederation.enabled?
+    end
   end
 end

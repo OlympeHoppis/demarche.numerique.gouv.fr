@@ -9,8 +9,10 @@ module DsFederation
   # Chaque accroche vérifie que sa cible existe : si une montée de version de DN la renomme,
   # l'élément n'apparaît pas et un avertissement est journalisé.
   module AdminViews
-    SHOW_MARKER = %r{<h3 class="fr-h6">\s*Autres paramètres\s*</h3>}
-    LIST_TITLE = %r{(<h3 class="card-title">\s*<a [^>]*href="[^"]*/admin/procedures/(\d+)"[^>]*>.*?</a>)}m
+    # Les vues HAML de DN écrivent leurs attributs entre apostrophes (class='fr-h6'), les vues ERB entre guillemets.
+    SHOW_MARKER = %r{<h3 class=["']fr-h6["']>\s*Autres paramètres\s*</h3>}
+    LIST_TITLE = %r{(<h3 class=["']card-title["']>\s*<a [^>]*href=["'][^"']*/admin/procedures/(\d+)["'][^>]*>.*?</a>)}m
+    LIST_MARKER = /class=["']card-title["']/
 
     module ProceduresControllerHooks
       private
@@ -78,9 +80,16 @@ module DsFederation
 
     class << self
       def install!
-        install_procedures_controller!
+        install_procedures_controller! if @routes_loaded
         install_procedure_helper!
         install_manager!
+      end
+
+      # Le contrôleur de la gestion des démarches ne se charge qu'une fois les routes chargées : Devise y définit
+      # current_user, dont ApplicationController a besoin. Le charger avant (to_prepare au démarrage) empêche DN de démarrer.
+      def routes_loaded!
+        @routes_loaded = true
+        install_procedures_controller!
       end
 
       # Section « Partage » insérée avant « Autres paramètres ».
@@ -99,7 +108,7 @@ module DsFederation
 
       # Badge après le titre de chaque démarche de la liste de l'administrateur.
       def decorate_list(html)
-        return html unless html.include?('class="card-title"')
+        return html unless LIST_MARKER.match?(html)
 
         ids = html.scan(LIST_TITLE).map { _2.to_i }
         kinds = SharingStatus.kinds(ids)
