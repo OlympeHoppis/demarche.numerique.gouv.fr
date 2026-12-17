@@ -73,9 +73,7 @@ module OpenapiInstances
 
     local = "http://127.0.0.1:#{conf[:port]}"
     spec["servers"] = servers(local, conf, "/api/federation")
-    %w[/api/file/{token}/metadata /api/file/{token}/content].each do |path|
-      paths[path]["servers"] = servers(local, conf, "")
-    end
+    paths["/api/files/{token}"]["servers"] = servers(local, conf, "")
 
     if role == "a"
       paths.delete("/shared_procedures")

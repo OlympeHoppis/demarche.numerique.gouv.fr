@@ -99,8 +99,8 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 
 - Les usagers absents de l'instance réceptrice y sont créés sans mot de passe utilisable.
 - Seuls les champs validés (flux `main`) sont recopiés ; une modification en cours non soumise reste locale.
-- Les pièces jointes sont récupérées sur l'instance d'origine (`GET /api/file/:jeton/metadata` puis `/content`), vérifiées par
-  leur empreinte, et réutilisées si elles n'ont pas changé.
+- Les pièces jointes sont récupérées sur l'instance d'origine (`GET /api/files/:jeton`, contenu seul, décrit par l'annonce de
+  l'image), vérifiées par leur taille, leurs empreintes et leur type, et réutilisées si elles n'ont pas changé.
 - Un événement refusé suspend la démarche ; après correction : `bin/rails 'ds_federation:retry[<shared_id>]'`.
 - Messagerie : chaque message reçoit un identifiant partagé ; l'instance réceptrice ajoute les messages
   inconnus et met à jour les autres, sans e-mail. Un instructeur inconnu de l'instance réceptrice y est
@@ -265,8 +265,7 @@ bin/rails 'ds_federation:instances:ping[instance-b.local]'
 | `POST /ping` | jeton signé | Test d'appairage |
 | `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
 | `GET /shared_procedures/:shared_id` | jeton signé | Numéro et adresse de la démarche sur cette instance (1.2) |
-| `GET /api/file/:jeton/metadata` | jeton signé | Fichiers, étape 1 : description et empreintes (hors préfixe `/api/federation`) |
-| `GET /api/file/:jeton/content` | jeton signé | Fichiers, étape 2 : contenu brut |
+| `GET /api/files/:jeton` | jeton signé | Contenu brut d'un fichier annoncé dans une image (hors préfixe `/api/federation`, 0.13.0) |
 | `POST /shared_procedures/:shared_id/events` | jeton signé | Réception d'un lot d'événements (100 au plus) |
 | `GET /shared_procedures/:shared_id/events?after=N` | jeton signé | Rattrapage : événements émis après la séquence N |
 

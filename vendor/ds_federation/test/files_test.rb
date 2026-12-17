@@ -6,33 +6,26 @@ require "test_helper"
 class FilesTest < FederationTest
   PDF = "%PDF-1.7\ncontenu\n%%EOF".b
 
-  # Client simulé : métadonnées et contenu réglables.
+  # Client simulé : contenu, en-têtes et erreur réglables.
   class FakeFileClient
     attr_reader :calls
 
-    def initialize(content:, meta: {}, meta_error: nil)
+    def initialize(content:, headers: {}, error: nil)
       @content = content
-      @meta = meta
-      @meta_error = meta_error
+      @headers = headers
+      @error = error
       @calls = []
-    end
-
-    def file_metadata(token)
-      @calls << [:metadata, token]
-      raise @meta_error if @meta_error
-
-      { "filename" => "a.pdf", "content_type" => "application/pdf", "byte_size" => @content.bytesize,
-        "checksum_md5" => Digest::MD5.base64digest(@content), "sha256" => Digest::SHA256.hexdigest(@content) }.merge(@meta)
     end
 
     def file_content(token, max_bytes:)
       @calls << [:content, token]
+      raise @error if @error
       raise DsFederation::Client::Failure.new("trop gros", status: 413) if @content.bytesize > max_bytes
 
       file = Tempfile.new("t", binmode: true)
       file.write(@content)
       file.rewind
-      [file, { "sha256" => Digest::SHA256.hexdigest(@content) }]
+      [file, { "content_type" => "application/pdf", "sha256" => Digest::SHA256.hexdigest(@content) }.merge(@headers)]
     end
   end
 
@@ -52,7 +45,7 @@ class FilesTest < FederationTest
     end
   end
 
-  test "deux appels (métadonnées puis contenu), fichier vérifié et marqué comme reçu de l'instance d'origine" do
+  test "un seul appel (contenu), fichier vérifié et marqué comme reçu de l'instance d'origine" do
     client = FakeFileClient.new(content: PDF)
     with_client(client) do
       blob = DsFederation::Files.download!(@partner, entry)
@@ -60,7 +53,7 @@ class FilesTest < FederationTest
       assert_equal "instance-b.test", blob.reload.metadata[DsFederation::Files::ORIGIN_METADATA]
       assert_equal Digest::SHA256.hexdigest(PDF), blob.metadata["sha256"]
     end
-    assert_equal %i[metadata content], client.calls.map(&:first)
+    assert_equal %i[content], client.calls.map(&:first)
   end
 
   test "type non autorisé ou fichier trop gros : non recopié, sans appel réseau, et noté" do
@@ -83,18 +76,26 @@ class FilesTest < FederationTest
 
   test "refus de règle par l'instance d'origine : non recopié, noté" do
     error = DsFederation::Client::Failure.new("refusé", status: 415, body: { "error" => "file_type_not_allowed" })
-    with_client(FakeFileClient.new(content: PDF, meta_error: error)) do
+    with_client(FakeFileClient.new(content: PDF, error: error)) do
       result, notes = attach(entry)
       assert_nil result
       assert_equal 1, notes.size
     end
   end
 
-  test "métadonnées différentes de l'annonce : erreur d'intégrité explicite" do
-    with_client(FakeFileClient.new(content: PDF, meta: { "byte_size" => 999 })) do
-      error = assert_raises(DsFederation::Files::IntegrityError) { DsFederation::Files.download!(@partner, entry) }
-      assert_match(/ne correspondent pas.*taille 999/, error.message)
+  test "contenu reçu différent de l'annonce : erreur d'intégrité explicite" do
+    with_client(FakeFileClient.new(content: PDF)) do
+      error = assert_raises(DsFederation::Files::IntegrityError) { DsFederation::Files.download!(@partner, entry(byte_size: PDF.bytesize + 1)) }
+      assert_match(/octets reçus au lieu de #{PDF.bytesize + 1}/, error.message)
       assert error.transient?, "nouvel essai automatique"
+    end
+    with_client(FakeFileClient.new(content: PDF, headers: { "content_type" => "image/png" })) do
+      error = assert_raises(DsFederation::Files::IntegrityError) { DsFederation::Files.download!(@partner, entry) }
+      assert_match(%r{type image/png reçu au lieu de application/pdf}, error.message)
+    end
+    with_client(FakeFileClient.new(content: PDF, headers: { "sha256" => nil })) do
+      error = assert_raises(DsFederation::Files::IntegrityError) { DsFederation::Files.download!(@partner, entry) }
+      assert_match(/SHA-256 absente/, error.message)
     end
   end
 
@@ -104,7 +105,7 @@ class FilesTest < FederationTest
       file = Tempfile.new("t", binmode: true)
       file.write("%PDF-1.7\nCONTENU\n%%EOF")
       file.rewind
-      [file, {}]
+      [file, { "sha256" => Digest::SHA256.hexdigest(PDF) }]
     end
     with_client(client) do
       error = assert_raises(DsFederation::Files::IntegrityError) { DsFederation::Files.download!(@partner, entry) }

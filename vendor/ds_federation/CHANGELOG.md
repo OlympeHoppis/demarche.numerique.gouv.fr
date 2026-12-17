@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 0.13.0 (API des fichiers : contenu seul, sous /api/files)
+
+Aucune migration. Protocole 1.3 : **mettre à jour A et B en même temps**. Une instance en 1.2 cherche les fichiers
+sous l'ancienne adresse et reçoit 404 ; les fichiers sont alors signalés comme manquants jusqu'à la mise à jour.
+
+- Une seule route pour les fichiers : `GET /api/files/:jeton`, qui renvoie le contenu brut. Les routes
+  `GET /api/file/:jeton/metadata` et `GET /api/file/:jeton/content` sont supprimées.
+- Plus de route de métadonnées : l'annonce du fichier dans l'image (nom, type, taille, MD5), reçue dans un appel signé,
+  en tient lieu. Le contenu reçu est comparé à l'annonce (taille, MD5, type), et le SHA-256 de l'en-tête
+  `X-Content-SHA256`, désormais obligatoire, est vérifié sur le contenu.
+- Rien ne change dans le sens des échanges : aucun fichier n'est poussé ; l'instance B ne peut pas envoyer de fichier
+  à A, c'est A qui vient le chercher chez B. Aucun corps `multipart/form-data`.
+- `DS_FEDERATION_FILE_MOUNT_PATH` vaut désormais `/api/files` par défaut.
+- Descriptions OpenAPI par rôle : `docs/openapi-instance-a.yaml` et `docs/openapi-instance-b.yaml` (`rake openapi:instances`).
+
 ## 0.12.1 (tests fonctionnels dans Démarches Numériques)
 
 Aucune migration. Protocole inchangé (1.2).

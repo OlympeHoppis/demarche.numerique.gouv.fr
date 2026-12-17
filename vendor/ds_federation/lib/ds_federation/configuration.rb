@@ -28,7 +28,7 @@ module DsFederation
       @mount_path = ENV.fetch("DS_FEDERATION_MOUNT_PATH", "/api/federation")
       # API des fichiers : même chemin sur les deux instances (l'instance partenaire y est jointe
       # sur l'hôte de son DS_FEDERATION_API_URL).
-      @file_mount_path = ENV.fetch("DS_FEDERATION_FILE_MOUNT_PATH", "/api/file").chomp("/")
+      @file_mount_path = ENV.fetch("DS_FEDERATION_FILE_MOUNT_PATH", "/api/files").chomp("/")
       @queue_name = ENV.fetch("DS_FEDERATION_QUEUE", "default") # file déjà écoutée par Sidekiq dans Démarches Numériques
       # Contrôleur dont hérite la page « Partage » : il fournit l'authentification
       # de l'administrateur, la mise en page et retrieve_procedure.

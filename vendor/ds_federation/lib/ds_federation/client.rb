@@ -40,15 +40,7 @@ module DsFederation
       request(:post, path, body: JSON.generate(payload))
     end
 
-    # --- Fichiers (API /api/file de l'instance partenaire) : métadonnées, puis contenu.
-
-    # Description d'un fichier annoncé par son jeton. Lève Failure (avec le code d'erreur de l'API) si refusé.
-    def file_metadata(token)
-      response = request(:get, "#{CGI.escape(token)}/metadata", base_path: DsFederation.config.file_mount_path)
-      return response.json if response.status == 200
-
-      raise file_failure("métadonnées", response.status, response.json)
-    end
+    # --- Fichiers (API /api/files de l'instance partenaire) : contenu seul, décrit par l'annonce de l'image.
 
     # Contenu du fichier, écrit au fil de l'eau dans un fichier temporaire (pas de copie complète en mémoire).
     # Renvoie [Tempfile rembobiné, en-têtes utiles] ; l'appelant ferme le fichier.
@@ -56,11 +48,11 @@ module DsFederation
     def file_content(token, max_bytes:)
       tempfile = Tempfile.new("ds_federation", binmode: true)
       headers = {}
-      request(:get, "#{CGI.escape(token)}/content", raw: true, base_path: DsFederation.config.file_mount_path) do |res|
+      request(:get, CGI.escape(token), raw: true, base_path: DsFederation.config.file_mount_path) do |res|
         status = res.code.to_i
         unless status == 200
           json = (JSON.parse(res.body) rescue {})
-          raise file_failure("contenu", status, json)
+          raise file_failure(status, json)
         end
 
         headers = { "content_type" => res["Content-Type"], "content_length" => res["Content-Length"], "sha256" => res["X-Content-SHA256"] }
@@ -96,9 +88,9 @@ module DsFederation
 
     private
 
-    def file_failure(step, status, json)
+    def file_failure(status, json)
       detail = json.is_a?(Hash) ? (json["detail"] || json["error"]) : nil
-      Failure.new("fichier (#{step}) refusé par #{@instance.identifier} : HTTP #{status}#{" #{json['error']}" if json.is_a?(Hash) && json['error']}" \
+      Failure.new("fichier refusé par #{@instance.identifier} : HTTP #{status}#{" #{json['error']}" if json.is_a?(Hash) && json['error']}" \
                   "#{" — #{detail}" if detail}", status: status, body: json)
     end
 
