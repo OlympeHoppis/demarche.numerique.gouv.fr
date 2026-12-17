@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
-# Tire de docs/openapi.yaml (description commune) une description par rôle :
-#   docs/openapi-instance-a.yaml : API exposée par l'instance A, d'origine de la démarche, appelée par B ;
-#   docs/openapi-instance-b.yaml : API exposée par l'instance B, réplique, appelée par A.
+# Tire de docs/openapi.yaml (description commune) une description par rôle, versionnée par la version du protocole
+# (info.version, égale à DsFederation::PROTOCOL_VERSION) :
+#   docs/openapi-instance-a-<version>.yaml : API exposée par l'instance A, d'origine de la démarche, appelée par B ;
+#   docs/openapi-instance-b-<version>.yaml : API exposée par l'instance B, réplique, appelée par A.
+# Les fichiers des versions précédentes sont gardés tels quels, à côté.
 # Lancer depuis la gem : `rake openapi:instances` (ou `ruby docs/openapi_instances.rb`).
 require "yaml"
+require_relative "../lib/ds_federation/version"
 
 module OpenapiInstances
   DOCS = __dir__
@@ -66,6 +69,7 @@ module OpenapiInstances
     replica_types = all_types - PROCEDURE_IMAGE_EVENTS
 
     spec["info"]["title"] = "API de fédération ds_federation — #{conf[:title]}"
+    spec["info"]["x-gem-version"] = DsFederation::VERSION
     spec["info"]["description"] = spec["info"]["description"].sub(
       "Elle n'est appelée que par l'instance partenaire.",
       "Elle n'est appelée que par l'instance partenaire.\n\n#{conf[:intro].chomp}"
@@ -127,8 +131,13 @@ module OpenapiInstances
   end
 
   def write_all
+    version = YAML.safe_load_file(File.join(DOCS, "openapi.yaml")).dig("info", "version")
+    if version != DsFederation::PROTOCOL_VERSION
+      abort "docs/openapi.yaml est en version #{version}, le protocole en #{DsFederation::PROTOCOL_VERSION} : mettre info.version à jour"
+    end
+
     ROLES.each_key do |role|
-      path = File.join(DOCS, "openapi-instance-#{role}.yaml")
+      path = File.join(DOCS, "openapi-instance-#{role}-#{version}.yaml")
       header = "# Généré par docs/openapi_instances.rb à partir de docs/openapi.yaml : ne pas modifier à la main.\n"
       File.write(path, header + YAML.dump(build(role), line_width: -1))
       puts path

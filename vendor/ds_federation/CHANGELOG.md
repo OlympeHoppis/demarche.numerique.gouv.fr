@@ -13,7 +13,9 @@ sous l'ancienne adresse et reçoit 404 ; les fichiers sont alors signalés comme
 - Rien ne change dans le sens des échanges : aucun fichier n'est poussé ; l'instance B ne peut pas envoyer de fichier
   à A, c'est A qui vient le chercher chez B. Aucun corps `multipart/form-data`.
 - `DS_FEDERATION_FILE_MOUNT_PATH` vaut désormais `/api/files` par défaut.
-- Descriptions OpenAPI par rôle : `docs/openapi-instance-a.yaml` et `docs/openapi-instance-b.yaml` (`rake openapi:instances`).
+- Descriptions OpenAPI par rôle et versionnées : `docs/openapi-instance-a-1.3.yaml` et `docs/openapi-instance-b-1.3.yaml`
+  (`rake openapi:instances`), à côté de celles du protocole 1.2. `info.version` = version du protocole,
+  `info.x-gem-version` = version de la gem.
 
 ## 0.12.1 (tests fonctionnels dans Démarches Numériques)
 

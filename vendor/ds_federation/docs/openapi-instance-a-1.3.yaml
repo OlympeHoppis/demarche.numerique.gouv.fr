@@ -49,6 +49,7 @@ info:
     Les images (`snapshot`) sont complètes : appliquer deux fois le même événement donne le même résultat.
   license:
     name: AGPL-3.0-or-later
+  x-gem-version: 0.13.0
 servers:
 - url: http://127.0.0.1:3000/api/federation
   description: Instance A locale
