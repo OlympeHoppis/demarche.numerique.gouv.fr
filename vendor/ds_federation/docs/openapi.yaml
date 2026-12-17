@@ -391,7 +391,7 @@ components:
       properties:
         shared_id: { $ref: "#/components/schemas/SharedProcedureId" }
         procedure_id: { type: integer, description: Identifiant local de la démarche }
-        path: { type: [string, "null"], description: Adresse de dépôt de la démarche (/commencer/<path>), depuis 1.2 }
+        path: { type: [string, "null"], description: "Adresse de dépôt de la démarche (/commencer/<path>), depuis 1.2" }
     DeliveryResult:
       type: object
       required: [results]

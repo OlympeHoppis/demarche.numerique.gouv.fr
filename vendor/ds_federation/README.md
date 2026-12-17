@@ -6,6 +6,8 @@ sans modifier le code de l'application. Spécification : voir le document « Dé
 **Version 0.11.2 = lots 1 à 5 + revue de code + règles du 10 décembre + API des fichiers + contrôle des dépôts + API GraphQL + changement d'adresse des usagers** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
+Une description par rôle, tirée de celle-ci par `rake openapi:instances` : [instance A, origine](docs/openapi-instance-a.yaml)
+et [instance B, réplique](docs/openapi-instance-b.yaml).
 
 - Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
 - Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
