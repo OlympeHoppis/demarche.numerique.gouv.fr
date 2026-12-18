@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 0.16.0 (service et autres paramètres de la démarche)
+
+Aucune migration. Protocole 1.5 inchangé (B ignore les attributs qu'il ne connaît pas : A et B peuvent être mis
+à jour séparément).
+
+- Sur la réplique, `ReplicaGuard` refuse aussi la modification ou la suppression d'un service utilisé par une
+  réplique (`/admin/services/<id>`), l'affectation d'un autre service à une réplique
+  (`/admin/services/add_to_procedure`) et les écritures du manager sur la démarche (`/manager/procedures/<id>` :
+  paramètres, suppression, restauration, modèle de pièce justificative). Avant, un administrateur de B pouvait
+  modifier le service, qui divergeait de A.
+- Sur A, un service modifié (nom, adresse, contact…) est renvoyé pour chaque démarche partagée qui l'utilise, et un
+  changement de service de la démarche part aussi vers B.
+- Paramètres désormais recopiés : SVA/SVR, Chorus, rendez-vous, e-mail déclaratif groupé, restriction d'auto-gestion
+  par domaine d'e-mail, restriction ProConnect, ProConnect pour les personnes morales, FranceConnect+ exigé.
+
 ## 0.15.1 (migration 0.14.0 dans Démarches Numériques)
 
 Aucune nouvelle migration. Protocole 1.5 inchangé.
