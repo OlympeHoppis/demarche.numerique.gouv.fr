@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.15.1 (migration 0.14.0 dans Démarches Numériques)
+
+Aucune nouvelle migration. Protocole 1.5 inchangé.
+
+- `bin/rails db:migrate` échouait dans Démarches Numériques sur la migration de 0.14.0 (colonne `files_url`) :
+  DN déclare l'acronyme `URL` et cherchait `AddFilesURLToDsFederationInstances`. La migration répond désormais aux
+  deux noms. Une instance où la migration copiée a échoué : refaire `bin/rails ds_federation:install:migrations`
+  ne suffit pas (le fichier existe déjà) ; remplacer le fichier copié dans `db/migrate` par celui de la gem, en
+  gardant son numéro, puis relancer `bin/rails db:migrate`.
+- Tests fonctionnels : les migrations de la gem sont rejouées à chaque lancement (celles déjà passées sont ignorées),
+  une base de test existante reçoit donc aussi les nouvelles colonnes. Le test de clôture accepte le nouveau libellé
+  de DN (« Cette démarche est close »).
+
 ## 0.15.0 (état de santé pour la passerelle WSO2)
 
 Aucune migration. Protocole 1.5, compatible avec 1.4 (route ajoutée).

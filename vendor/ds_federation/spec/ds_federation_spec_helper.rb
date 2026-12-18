@@ -8,16 +8,18 @@
 
 # Tables de la gem : absentes du schéma de DN (db/schema.rb), créées ici dans la base de test si besoin.
 # DN n'est pas modifié : rien n'est ajouté à son schéma ni à ses migrations.
-unless ActiveRecord::Base.connection.table_exists?(:ds_federation_sharing_rights)
-  migrations = File.expand_path("../db/migrate", __dir__)
-  ActiveRecord::Migration.suppress_messages do
-    Dir[File.join(migrations, "*.rb")].sort.each do |file|
-      require file
-      File.basename(file, ".rb").sub(/\A\d+_/, "").camelize.constantize.new.migrate(:up)
-    end
+# Chaque migration est jouée à chaque lancement ; une migration déjà passée (table ou colonne déjà là) est annulée
+# en bloc par sa transaction, si bien qu'une migration ajoutée à la gem s'applique aussi à une base de test existante.
+ActiveRecord::Migration.suppress_messages do
+  Dir[File.expand_path("../db/migrate/*.rb", __dir__)].sort.each do |file|
+    require file
+    migration = File.basename(file, ".rb").sub(/\A\d+_/, "").camelize.constantize.new
+    ActiveRecord::Base.transaction { migration.migrate(:up) }
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless e.cause in PG::DuplicateTable | PG::DuplicateColumn
   end
-  ActiveRecord::Base.descendants.each(&:reset_column_information)
 end
+ActiveRecord::Base.descendants.each(&:reset_column_information)
 
 module DsFederationSpecHelpers
   PARTNER_ID = "instance-b.test"
