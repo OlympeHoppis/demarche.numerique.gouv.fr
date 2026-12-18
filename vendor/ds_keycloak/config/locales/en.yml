@@ -1,0 +1,16 @@
+en:
+  ds_keycloak:
+    button:
+      label: "Sign in with %{provider}"
+      title: ""
+      explanation: ""
+    failure:
+      title: "Unable to sign in"
+      retry: "Try again with %{provider}"
+      home: "Back to the home page"
+    errors:
+      cancelled: "Signing in with %{provider} was cancelled."
+      invalid_state: "Signing in with %{provider} expired or is invalid. Please try again."
+      email_missing: "%{provider} did not provide an email address for your account. Contact your administrator."
+      email_unverified: "Your email address is not verified in %{provider}. Verify it before signing in."
+      unavailable: "Signing in with %{provider} is temporarily unavailable. Please try again later."

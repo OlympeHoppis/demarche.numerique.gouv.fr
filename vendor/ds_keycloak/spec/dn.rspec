@@ -1,0 +1,7 @@
+-I spec
+-I vendor/ds_keycloak/spec
+--require ds_keycloak_env
+--require rails_helper
+--require ds_keycloak_spec_helper
+--default-path vendor/ds_keycloak/spec
+--color
