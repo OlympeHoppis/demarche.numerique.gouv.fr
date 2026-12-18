@@ -21,6 +21,12 @@ PATH
       openid_connect (>= 2.0)
       rails (>= 7.1)
 
+PATH
+  remote: vendor/ds_offline
+  specs:
+    ds_offline (0.1.0)
+      rails (>= 7.1)
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -988,6 +994,7 @@ DEPENDENCIES
   dry-monads
   ds_federation!
   ds_keycloak!
+  ds_offline!
   factory_bot
   faraday-jwt
   flipper

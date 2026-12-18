@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 (18/12/2026)
+
+- Types de champ dépendant d'Internet retirés de l'éditeur (dont Carte), réactivables par démarche avec un flag Flipper.
+- Tâches planifiées vers Internet jamais programmées.
+- Webhooks autorisés vers les plages privées réglées ; boucle locale et link-local toujours refusées.
+- Menu « La Suite » masqué, géocodage Geocoder neutralisé.
+- Exemple de `.env` hors ligne (`env.hors-ligne.example`).

@@ -1,0 +1,6 @@
+-I spec
+-I vendor/ds_offline/spec
+--require ds_offline_env
+--require rails_helper
+--default-path vendor/ds_offline/spec
+--color
