@@ -1,0 +1,3 @@
+<%# Remplace le bloc FranceConnect de Démarches Numériques (pages de connexion, d'inscription et « commencer »).
+    L'adresse reçue (FranceConnect, ou « commencer » qui y renvoie) mène à Keycloak : voir DsKeycloak::Engine. %>
+<%= DsKeycloak::LoginButton.render(self, url: local_assigns[:url] || ds_keycloak_login_path, heading_level: local_assigns.fetch(:heading_level, :h2)) %>
