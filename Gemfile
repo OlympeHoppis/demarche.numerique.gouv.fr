@@ -115,6 +115,9 @@ gem 'ds_federation', path: 'vendor/ds_federation'
 # Connexion Keycloak à la place de FranceConnect et ProConnect (gem locale, active si KEYCLOAK_ISSUER est renseigné)
 gem 'ds_keycloak', path: 'vendor/ds_keycloak'
 
+# Réseau sans accès à Internet (gem locale, active si DS_OFFLINE_ENABLED=true)
+gem 'ds_offline', path: 'vendor/ds_offline'
+
 group :test do
   gem 'capybara' # Integration testing
   gem 'capybara-email' # Access emails during integration tests
