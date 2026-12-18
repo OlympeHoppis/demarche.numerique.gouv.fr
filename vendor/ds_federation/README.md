@@ -7,8 +7,8 @@ sans modifier le code de l'application. Spécification : voir le document « Dé
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 Une description par rôle, versionnée par la version du protocole et tirée de celle-ci par `rake openapi:instances` :
-[instance A, origine](docs/openapi-instance-a-1.4.yaml) et [instance B, réplique](docs/openapi-instance-b-1.4.yaml)
-(protocole 1.4, gem 0.14.0). Les versions précédentes restent dans `docs/` (1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
+[instance A, origine](docs/openapi-instance-a-1.5.yaml) et [instance B, réplique](docs/openapi-instance-b-1.5.yaml)
+(protocole 1.5, gem 0.15.0). Les versions précédentes restent dans `docs/` (1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
 
 - Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
 - Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
@@ -283,6 +283,7 @@ bin/rails 'ds_federation:instances:ping[instance-b.local]'
 | Méthode et chemin | Authentification | Rôle |
 | --- | --- | --- |
 | `GET /instance` | aucune | Identifiant, version du protocole, clés publiques (JWKS) |
+| `GET /health` | aucune (passerelle WSO2 seulement) | État de santé pour la passerelle : `{"status":"ok"}` (200) ou `{"status":"ko"}` (503), avec `Content-Length` (0.15.0) |
 | `POST /ping` | jeton signé | Test d'appairage |
 | `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
 | `GET /shared_procedures/:shared_id` | jeton signé | Numéro et adresse de la démarche sur cette instance (1.2) |

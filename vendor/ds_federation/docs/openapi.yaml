@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API de fédération ds_federation
-  version: "1.4"
+  version: "1.5"
   summary: API REST entre deux instances Démarches Numériques qui partagent des démarches.
   description: |
     API exposée par la gem `ds_federation` sous le préfixe `DS_FEDERATION_MOUNT_PATH`
@@ -70,6 +70,7 @@ security:
     instanceJwt: []
 tags:
   - name: Appairage
+  - name: Supervision
   - name: Démarches partagées
   - name: Événements
   - name: Fichiers
@@ -88,6 +89,34 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/InstanceIdentity" }
+  /health:
+    get:
+      tags: [Supervision]
+      summary: État de santé de l'API sur cette instance (depuis 1.5)
+      description: |
+        Appelé par la passerelle WSO2. Aucune authentification de l'application : seule celle de la passerelle.
+        `ok` quand la fédération est active, que l'instance a son identité et sa clé de signature, et que sa base
+        répond ; `ko` sinon, sans détail. Réponse toujours accompagnée de `Content-Length`, jamais mise en cache.
+      operationId: getHealth
+      security:
+        - wso2: []
+      responses:
+        "200":
+          description: API opérationnelle
+          headers:
+            Content-Length: { required: true, schema: { type: integer, example: 15 } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ok }
+        "503":
+          description: API indisponible sur cette instance
+          headers:
+            Content-Length: { required: true, schema: { type: integer, example: 15 } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example: { status: ko }
   /ping:
     post:
       tags: [Appairage]
@@ -357,6 +386,11 @@ components:
       type: string
       pattern: "^sp_[0-9a-f-]{36}$"
       example: sp_5295c5c0-104a-46d0-b792-c08452b16167
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, ko] }
     Error:
       type: object
       required: [error]

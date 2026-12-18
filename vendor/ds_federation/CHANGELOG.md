@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.15.0 (état de santé pour la passerelle WSO2)
+
+Aucune migration. Protocole 1.5, compatible avec 1.4 (route ajoutée).
+
+- `GET /api/federation/health`, exigé par la passerelle WSO2 : `{"status":"ok"}` (200) ou `{"status":"ko"}` (503),
+  toujours avec `Content-Length`, sans cache. Aucune authentification de l'application, seulement celle de la passerelle.
+  `ok` = fédération active, identité et clé de signature présentes, base qui répond. Aucun détail en cas de `ko`
+  (la cause est dans le journal de l'application).
+- Swaggers `docs/openapi-instance-{a,b}-1.5.yaml`.
+
 ## 0.14.0 (API de fédération derrière WSO2)
 
 Migration : `bin/rails ds_federation:install:migrations && bin/rails db:migrate` (une colonne). Protocole 1.4 :
