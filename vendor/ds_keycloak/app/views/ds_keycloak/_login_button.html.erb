@@ -1,0 +1,15 @@
+<%# Bouton de connexion Keycloak, à la place de ceux de FranceConnect et de ProConnect. %>
+<div class="ds-keycloak-login fr-mb-2w">
+  <% if heading.present? %>
+    <%= content_tag(heading_level, heading, class: "fr-h6 fr-mb-1w") %>
+  <% end %>
+
+  <% explanation = t("ds_keycloak.button.explanation", provider: DsKeycloak.config.provider_name, default: "") %>
+  <% if explanation.present? %>
+    <p class="fr-text--sm fr-mb-1w"><%= explanation %></p>
+  <% end %>
+
+  <div class="fr-btns-group">
+    <%= link_to t("ds_keycloak.button.label", provider: DsKeycloak.config.provider_name), url, class: "fr-btn fr-icon-account-circle-line fr-btn--icon-left" %>
+  </div>
+</div>

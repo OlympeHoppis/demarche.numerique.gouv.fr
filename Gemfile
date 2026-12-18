@@ -112,6 +112,9 @@ gem 'zxcvbn'
 # Démarches partagées entre instances (gem locale, sans modification du code de DS)
 gem 'ds_federation', path: 'vendor/ds_federation'
 
+# Connexion Keycloak à la place de FranceConnect et ProConnect (gem locale, active si KEYCLOAK_ISSUER est renseigné)
+gem 'ds_keycloak', path: 'vendor/ds_keycloak'
+
 group :test do
   gem 'capybara' # Integration testing
   gem 'capybara-email' # Access emails during integration tests
