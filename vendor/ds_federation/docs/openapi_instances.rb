@@ -20,6 +20,7 @@ module OpenapiInstances
       label: "A",
       port: 3000,
       host: "https://instance-a.example.gouv.fr",
+      gateway: "https://passerelle-a.example.gouv.fr",
       caller: "B",
       intro: <<~MD,
         ## Rôle de cette instance
@@ -41,6 +42,7 @@ module OpenapiInstances
       label: "B",
       port: 3001,
       host: "https://instance-b.example.gouv.fr",
+      gateway: "https://passerelle-b.example.gouv.fr",
       caller: "A",
       intro: <<~MD,
         ## Rôle de cette instance
@@ -76,8 +78,14 @@ module OpenapiInstances
     )
 
     local = "http://127.0.0.1:#{conf[:port]}"
-    spec["servers"] = servers(local, conf, "/api/federation")
-    paths["/api/files/{token}"]["servers"] = servers(local, conf, "")
+    spec["servers"] = servers(local, conf, "/api/federation", "/federation/1.0")
+    paths["/api/files/{token}"]["servers"] = servers(local, conf, "", "/files/1.0")
+    wso2 = spec["components"]["securitySchemes"]["wso2"]
+    if wso2
+      wso2["flows"]["clientCredentials"]["tokenUrl"] = "#{conf[:gateway]}/token"
+      wso2["description"] = "Jeton de la passerelle WSO2 de l'instance #{role.upcase} (adresse et basic propres à #{role.upcase}), " \
+                            "demandé par l'instance #{conf[:caller]} avec le basic que #{role.upcase} lui a remis."
+    end
 
     if role == "a"
       paths.delete("/shared_procedures")
@@ -108,10 +116,14 @@ module OpenapiInstances
     spec
   end
 
-  def servers(local, conf, suffix)
+  # Passerelle de l'instance (exemple : le chemin dépend de la publication de l'API dans WSO2), puis accès direct.
+  def servers(local, conf, suffix, gateway_path)
     [
-      { "url" => "#{local}#{suffix}", "description" => "Instance #{conf[:label]} locale" },
-      { "url" => "{base}#{suffix}", "variables" => { "base" => { "default" => conf[:host] } } },
+      { "url" => "{passerelle}#{gateway_path}", "description" => "Passerelle WSO2 de l'instance #{conf[:label]}",
+        "variables" => { "passerelle" => { "default" => conf[:gateway] } } },
+      { "url" => "#{local}#{suffix}", "description" => "Instance #{conf[:label]} locale, sans passerelle" },
+      { "url" => "{base}#{suffix}", "description" => "Instance #{conf[:label]}, accès direct",
+        "variables" => { "base" => { "default" => conf[:host] } } },
     ]
   end
 

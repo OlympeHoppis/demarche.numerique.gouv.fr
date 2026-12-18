@@ -1,5 +1,25 @@
 # Journal des versions
 
+## 0.14.0 (API de fédération derrière WSO2)
+
+Migration : `bin/rails ds_federation:install:migrations && bin/rails db:migrate` (une colonne). Protocole 1.4 :
+**mettre à jour A et B en même temps**, puis refaire `ds_federation:instances:add` des deux côtés pour retenir
+l'adresse des fichiers.
+
+- Chaque instance est derrière sa propre passerelle WSO2 (adresse et basic différents pour A et B). Avant d'appeler
+  l'instance partenaire, la gem demande un jeton à **sa** passerelle : `POST /token`, en-tête `Authorization: Basic …`,
+  `grant_type=client_credentials`. Le jeton est gardé en cache jusqu'à 60 s avant son expiration, oublié sur un 401
+  de la passerelle, et envoyé dans `Authorization: Bearer …` sur tous les appels, appairage compris.
+  Réglages : `DS_FEDERATION_WSO2_TOKEN_URL` et `DS_FEDERATION_WSO2_BASIC` (passerelle de l'instance partenaire).
+- Le jeton signé de l'instance passe dans l'en-tête `X-DS-Federation-Token`. Sans passerelle, il est encore envoyé
+  et accepté dans `Authorization`.
+- Chemin signé (`htu`) ramené à `/api/federation/…` ou `/api/files/…` : le chemin publié sur la passerelle ou un
+  préfixe de montage différent ne casse plus la signature.
+- Adresse publique de l'API des fichiers : `DS_FEDERATION_FILES_URL`, annoncée par `GET /instance` (`files_url`) et
+  retenue à l'appairage (nouvelle colonne `files_url`). Par défaut, l'hôte de l'API suivi de `/api/files`.
+- `ds_federation:status` affiche l'adresse des fichiers et la passerelle réglée.
+- Swaggers `docs/openapi-instance-{a,b}-1.4.yaml` : passerelle de chaque instance et sécurité WSO2 + jeton d'instance.
+
 ## 0.13.0 (API des fichiers : contenu seul, sous /api/files)
 
 Aucune migration. Protocole 1.3 : **mettre à jour A et B en même temps**. Une instance en 1.2 cherche les fichiers

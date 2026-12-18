@@ -11,6 +11,15 @@ module DsFederation
   module Token
     class Invalid < Error; end
 
+    # En-tête qui porte le jeton de l'instance. « Authorization » est réservé au jeton de la passerelle WSO2,
+    # que la passerelle consomme ; sans passerelle, le jeton de l'instance y est aussi accepté (protocole 1.3).
+    HEADER = "X-DS-Federation-Token"
+
+    # Chemins signés (claim « htu ») : chemin de la requête ramené aux préfixes par défaut, pour qu'une passerelle
+    # ou un préfixe différent (DS_FEDERATION_MOUNT_PATH, DS_FEDERATION_FILE_MOUNT_PATH) ne change pas la signature.
+    API_PREFIX = "/api/federation"
+    FILES_PREFIX = "/api/files"
+
     module_function
 
     def issue(audience:, method:, path:, body: "")
@@ -68,6 +77,15 @@ module DsFederation
     rescue StandardError => e
       Rails.logger.warn("[ds_federation] anti-rejeu indisponible : #{e.class} #{e.message}")
       true
+    end
+
+    # Chemin signé d'une requête reçue : préfixe de montage local remplacé par le préfixe par défaut.
+    def canonical_path(path)
+      config = DsFederation.config
+      { config.file_mount_path => FILES_PREFIX, config.mount_path.chomp("/") => API_PREFIX }.each do |mount, prefix|
+        return prefix + path.delete_prefix(mount) if path == mount || path.start_with?("#{mount}/")
+      end
+      path
     end
 
     def body_digest(body)

@@ -7,8 +7,8 @@ sans modifier le code de l'application. Spécification : voir le document « Dé
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 Une description par rôle, versionnée par la version du protocole et tirée de celle-ci par `rake openapi:instances` :
-[instance A, origine](docs/openapi-instance-a-1.3.yaml) et [instance B, réplique](docs/openapi-instance-b-1.3.yaml)
-(protocole 1.3, gem 0.13.0). Les versions précédentes restent dans `docs/` (1.2 : gem 0.12.x).
+[instance A, origine](docs/openapi-instance-a-1.4.yaml) et [instance B, réplique](docs/openapi-instance-b-1.4.yaml)
+(protocole 1.4, gem 0.14.0). Les versions précédentes restent dans `docs/` (1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
 
 - Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
 - Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
@@ -233,6 +233,26 @@ DS_FEDERATION_API_URL=http://localhost:3000/api/federation          # URL publiq
 DS_FEDERATION_PRIVATE_KEY="-----BEGIN EC PRIVATE KEY-----\n...\n-----END EC PRIVATE KEY-----"   # ligne donnée par keys:generate
 ```
 
+### Passerelle WSO2 (0.14.0)
+
+Chaque instance est derrière sa propre passerelle WSO2, avec sa propre adresse et son propre basic. Sur chaque
+instance, on règle **la passerelle de l'autre** (celle qu'elle appelle) et **ses propres adresses publiques** :
+
+```bash
+# Sur A (B se règle de la même façon, avec les valeurs de A)
+DS_FEDERATION_API_URL=https://passerelle-a.example.gouv.fr/federation/1.0   # API de A, vue à travers la passerelle de A
+DS_FEDERATION_FILES_URL=https://passerelle-a.example.gouv.fr/files/1.0      # API des fichiers de A, à travers la passerelle de A
+DS_FEDERATION_WSO2_TOKEN_URL=https://passerelle-b.example.gouv.fr/token     # point /token de la passerelle de B
+DS_FEDERATION_WSO2_BASIC=Y2xpZW50LWE6c2VjcmV0                               # basic remis par B (base64 de client_id:secret)
+```
+
+Avant chaque appel vers B, A demande un jeton à la passerelle de B (`POST /token`, en-tête `Authorization: Basic …`,
+`grant_type=client_credentials`), le garde en cache jusqu'à 60 s avant son expiration et l'envoie dans
+`Authorization: Bearer …`. Le jeton signé de A part dans l'en-tête `X-DS-Federation-Token` : la passerelle de B
+doit le transmettre tel quel à l'application, ainsi que le corps de la requête. Les chemins signés ne dépendent pas
+du chemin publié sur la passerelle. Sans `DS_FEDERATION_WSO2_TOKEN_URL`, A appelle B directement, comme avant.
+Une instance n'a qu'une passerelle partenaire : elle ne parle qu'à une seule instance derrière WSO2.
+
 Redémarrez le serveur, puis vérifiez :
 
 ```bash
@@ -266,7 +286,7 @@ bin/rails 'ds_federation:instances:ping[instance-b.local]'
 | `POST /ping` | jeton signé | Test d'appairage |
 | `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
 | `GET /shared_procedures/:shared_id` | jeton signé | Numéro et adresse de la démarche sur cette instance (1.2) |
-| `GET /api/files/:jeton` | jeton signé | Contenu brut d'un fichier annoncé dans une image (hors préfixe `/api/federation`, 0.13.0) |
+| `GET /api/files/:jeton` | jeton signé | Contenu brut d'un fichier annoncé dans une image (hors préfixe `/api/federation`, 0.13.0 ; à l'adresse `files_url` annoncée, 0.14.0) |
 | `POST /shared_procedures/:shared_id/events` | jeton signé | Réception d'un lot d'événements (100 au plus) |
 | `GET /shared_procedures/:shared_id/events?after=N` | jeton signé | Rattrapage : événements émis après la séquence N |
 

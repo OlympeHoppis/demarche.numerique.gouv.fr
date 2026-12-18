@@ -1,14 +1,36 @@
 openapi: 3.1.0
 info:
   title: API de fédération ds_federation
-  version: "1.3"
+  version: "1.4"
   summary: API REST entre deux instances Démarches Numériques qui partagent des démarches.
   description: |
     API exposée par la gem `ds_federation` sous le préfixe `DS_FEDERATION_MOUNT_PATH`
     (par défaut `/api/federation`). Elle n'est appelée que par l'instance partenaire.
 
-    ## Authentification
-    Toutes les routes sauf `GET /instance` exigent un en-tête `Authorization: Bearer <JWT>`.
+    ## Passerelle WSO2 (depuis 1.4)
+    Chaque instance est placée derrière sa propre passerelle WSO2 : l'URL de la passerelle et le basic
+    diffèrent entre A et B. Avant d'appeler l'instance partenaire, l'appelant demande un jeton à la passerelle
+    **de l'instance appelée** :
+
+    ```
+    POST {passerelle}/token
+    Authorization: Basic <base64(client_id:secret)>
+    Content-Type: application/x-www-form-urlencoded
+
+    grant_type=client_credentials
+    ```
+
+    Réponse : `{"access_token": "…", "token_type": "Bearer", "expires_in": 3600}`. Le jeton est gardé en cache
+    jusqu'à 60 s avant son expiration, puis redemandé ; un 401 de la passerelle le fait oublier.
+    Il est envoyé dans `Authorization: Bearer <jeton WSO2>` sur **toutes** les routes, `GET /instance` comprise.
+    Réglages de l'appelant : `DS_FEDERATION_WSO2_TOKEN_URL` (point `/token` de la passerelle partenaire) et
+    `DS_FEDERATION_WSO2_BASIC`. Sans ces réglages, les appels vont directement à l'instance partenaire.
+
+    ## Authentification de l'instance
+    Toutes les routes sauf `GET /instance` exigent en plus le jeton de l'instance appelante, dans l'en-tête
+    `X-DS-Federation-Token: <JWT>` (depuis 1.4). Sans passerelle, il est aussi accepté dans
+    `Authorization: Bearer <JWT>` (instances en 1.3), et l'appelant l'y place quand aucune passerelle n'est réglée.
+    La passerelle contrôle l'accès ; ce jeton prouve en plus, de bout en bout, quelle instance a envoyé la requête.
     Le jeton est signé en **ES256** avec la clé privée de l'instance appelante (`DS_FEDERATION_PRIVATE_KEY`),
     et vérifié avec la clé publique enregistrée lors de l'appairage (JWKS publié par `GET /instance`).
 
@@ -19,7 +41,7 @@ info:
     | `iat`, `exp` | validité de 5 minutes (tolérance d'horloge 30 s) |
     | `jti` | identifiant unique du jeton, accepté une seule fois (anti-rejeu, depuis la 0.6.0) |
     | `htm` | méthode HTTP (`GET`, `POST`) |
-    | `htu` | chemin de la requête, préfixe compris (ex. `/api/federation/ping`) |
+    | `htu` | chemin de la requête ramené aux préfixes par défaut `/api/federation` et `/api/files` (ex. `/api/federation/ping`), quels que soient le chemin publié sur la passerelle et le préfixe de montage (depuis 1.4) |
     | `bdh` | SHA-256 du corps de la requête, en hexadécimal minuscule (corps vide pour un GET) |
 
     L'en-tête JWT porte `kid` = empreinte JWK (RFC 7638) de la clé.
@@ -44,7 +66,8 @@ servers:
       base:
         default: https://demarche.example.gouv.fr
 security:
-  - instanceJwt: []
+  - wso2: []
+    instanceJwt: []
 tags:
   - name: Appairage
   - name: Démarches partagées
@@ -57,7 +80,8 @@ paths:
       summary: Identité et clés publiques de l'instance
       description: Seule route publique. Lue par `ds_federation:instances:add[api_url]` lors de l'appairage.
       operationId: getInstance
-      security: []
+      security:
+        - wso2: []
       responses:
         "200":
           description: Identité de l'instance
@@ -274,10 +298,18 @@ paths:
         "422": { $ref: "#/components/responses/FileContentMismatch" }
 components:
   securitySchemes:
+    wso2:
+      type: oauth2
+      description: Jeton de la passerelle WSO2 de l'instance appelée, obtenu avec le basic qu'elle a remis à l'appelant.
+      flows:
+        clientCredentials:
+          tokenUrl: https://passerelle.example.gouv.fr/token
+          scopes: {}
     instanceJwt:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT ES256 (iss, aud, iat, exp, jti, htm, htu, bdh)
+      type: apiKey
+      in: header
+      name: X-DS-Federation-Token
+      description: JWT ES256 de l'instance appelante (iss, aud, iat, exp, jti, htm, htu, bdh).
   parameters:
     FileToken:
       name: token
@@ -336,7 +368,12 @@ components:
       required: [instance_id, api_url, protocol_version, jwks]
       properties:
         instance_id: { type: string, example: instance-a.local }
-        api_url: { type: string, format: uri, example: http://127.0.0.1:3000/api/federation }
+        api_url: { type: string, format: uri, example: https://passerelle-a.example.gouv.fr/federation/1.0, description: "Adresse publique de l'API (celle de la passerelle quand il y en a une)" }
+        files_url:
+          type: string
+          format: uri
+          example: https://passerelle-a.example.gouv.fr/files/1.0
+          description: Adresse publique de l'API des fichiers (`DS_FEDERATION_FILES_URL`, depuis 1.4). Par défaut l'hôte de api_url suivi de /api/files.
         protocol_version: { type: string, example: "1.0" }
         gem_version: { type: string, example: 0.8.0 }
         jwks:

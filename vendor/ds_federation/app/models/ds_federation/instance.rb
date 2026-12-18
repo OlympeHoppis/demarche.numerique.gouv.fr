@@ -28,9 +28,11 @@ module DsFederation
 
       announced_url = identity.fetch("api_url", api_url)
       check_scheme!(announced_url)
+      files_url = identity["files_url"].presence
+      check_scheme!(files_url) if files_url
 
       instance = find_or_initialize_by(identifier: identity.fetch("instance_id"))
-      instance.update!(api_url: announced_url, public_jwks: identity.fetch("jwks"))
+      instance.update!(api_url: announced_url, files_url: files_url, public_jwks: identity.fetch("jwks"))
       instance
     end
 
@@ -59,6 +61,17 @@ module DsFederation
 
     def client
       Client.new(self)
+    end
+
+    # Adresse de l'API des fichiers de l'instance : celle annoncée à l'appairage (depuis 0.14.0), sinon l'hôte
+    # de son api_url avec le chemin local des fichiers.
+    def files_base_url
+      return files_url if has_attribute?(:files_url) && files_url.present?
+
+      uri = URI.parse(api_url)
+      uri.path = DsFederation.config.file_mount_path
+      uri.query = nil
+      uri.to_s
     end
 
     private

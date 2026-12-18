@@ -86,6 +86,8 @@ require_relative "../db/migrate/20261206000001_create_ds_federation_tables"
 CreateDsFederationTables.new.migrate(:up)
 require_relative "../db/migrate/20261211000001_create_ds_federation_sharing_settings"
 CreateDsFederationSharingSettings.new.migrate(:up)
+require_relative "../db/migrate/20261218000001_add_files_url_to_ds_federation_instances"
+AddFilesUrlToDsFederationInstances.new.migrate(:up)
 ActiveRecord::Base.descendants.each(&:reset_column_information)
 conn.schema_cache.clear!
 
