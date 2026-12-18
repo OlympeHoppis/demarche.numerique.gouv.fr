@@ -19,6 +19,8 @@ module DsFederation
       for_tiers_enabled hide_instructeurs_email monavis_embed
       auto_archive_on closing_notification_brouillon closing_notification_en_cours
       estimated_processing_duration_visible instructeurs_can_edit_dossiers
+      sva_svr chorus rdv_enabled combined_declarative_email self_management_restricted_to_email_domain
+      pro_connect_restriction pro_connect_for_moral_procedure france_connect_plus_required
     ].freeze
 
     TYPE_DE_CHAMP_ATTRIBUTES = %w[type_champ libelle description mandatory private].freeze

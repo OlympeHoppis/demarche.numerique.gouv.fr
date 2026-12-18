@@ -141,6 +141,12 @@ Limites :
 
 - seule l'instance d'origine diffuse le paramétrage ; sur la réplique, l'administration de la démarche est en
   consultation (0.7.0). Non couvert : les modifications faites par l'API GraphQL de DS avec un jeton administrateur ;
+- sur la réplique, le service de la démarche (modification, suppression, remplacement par un autre service) et
+  les écritures du manager sur la démarche sont aussi refusés (0.16.0). Sur A, un service modifié est renvoyé à B
+  pour chaque démarche partagée qui l'utilise. Un service créé sur B puis utilisé par une réplique n'est plus
+  modifiable sur B ;
+- restent propres à chaque instance : jetons API Particulier et API Entreprise, adresse du webhook, retraits
+  d'administrateurs (seuls les ajouts sont recopiés) ;
 - les instructeurs ne sont pas recopiés : chaque instance gère les siens (l'administrateur instruit le groupe
   par défaut s'il est vide) ;
 - une démarche ayant déjà des dossiers déposés ne peut pas être partagée ;

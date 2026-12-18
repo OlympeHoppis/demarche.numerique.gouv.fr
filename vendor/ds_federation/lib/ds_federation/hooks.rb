@@ -90,6 +90,7 @@ module DsFederation
         install_procedure_extras_hooks!
         install_attachment_hooks!
         install_user_hooks!
+        install_service_hooks!
       end
 
       private
@@ -106,7 +107,8 @@ module DsFederation
         # le callback n'est ajouté qu'une fois par classe chargée.
         once(::Procedure, :callbacks) do
           ::Procedure.after_update_commit do
-            if (saved_changes.keys & DsFederation::ProcedureSnapshot::SYNCED_ATTRIBUTES).any?
+            # Autre service affecté (0.16.0) : l'image porte le service, recopié sur B par son nom.
+            if (saved_changes.keys & DsFederation::ProcedureSnapshot::SYNCED_ATTRIBUTES).any? || saved_change_to_attribute?("service_id")
               DsFederation::Publisher.procedure_changed(self, "procedure.updated")
             end
             # Clôture, dépublication et réouverture : propagées dans les deux sens.
@@ -292,6 +294,25 @@ module DsFederation
           end
         end
         ::User.prepend(UserHooks) if ::User.method_defined?(:merge) && !(::User < UserHooks)
+      end
+
+      # Service modifié sur l'instance d'origine (0.16.0) : les démarches partagées qui l'utilisent sont renvoyées.
+      # Sur une réplique, Publisher.procedure_changed n'envoie rien (et ReplicaGuard refuse déjà la modification).
+      def install_service_hooks!
+        return warn_missing("Service") unless defined?(::Service)
+
+        once(::Service, :federation) do
+          ::Service.after_update_commit do
+            next if DsFederation::Current.applying?
+            next unless (saved_changes.keys & DsFederation::ProcedureSnapshot::SERVICE_ATTRIBUTES).any?
+
+            ::Procedure.where(service_id: id, id: DsFederation::SharedProcedure.active.select(:procedure_id)).find_each do |procedure|
+              DsFederation::Publisher.procedure_changed(procedure, "procedure.updated")
+            end
+          rescue StandardError => e
+            Rails.logger.error("[ds_federation] service #{id} non propagé : #{e.class} #{e.message}")
+          end
+        end
       end
 
       public

@@ -105,6 +105,66 @@ describe "Règles et garde-fous des démarches partagées" do
     end
   end
 
+  context "service de la démarche (0.16.0)" do
+    def last_procedure_snapshot
+      fake_partner.events.reverse.find { it["type"].start_with?("procedure.") }&.dig("payload", "snapshot")
+    end
+
+    scenario "sur une réplique, le service ne se modifie pas et ne se remplace pas" do
+      replica, = create_replica_from_partner!(procedure)
+      service = replica.service
+      other = create(:service, administrateur:, nom: "Service propre à cette instance")
+      login_as administrateur.user, scope: :user
+
+      visit edit_admin_service_path(service, procedure_id: replica.id)
+      page.driver.submit :patch, admin_service_path(service, procedure_id: replica.id), { service: { nom: "Renommé sur la réplique" } }
+      expect(page).to have_text("il se modifie uniquement sur l'instance d'origine de la démarche")
+      expect(service.reload.nom).not_to eq("Renommé sur la réplique")
+
+      page.driver.submit :patch, add_to_procedure_admin_services_path(procedure_id: replica.id), { procedure: { service_id: other.id } }
+      expect(replica.reload.service).to eq(service)
+
+      # Un service qu'aucune réplique n'utilise reste modifiable.
+      page.driver.submit :patch, admin_service_path(other), { service: { nom: "Service renommé" } }
+      expect(other.reload.nom).to eq("Service renommé")
+    end
+
+    scenario "sur l'instance d'origine, le service modifié ou remplacé part vers B" do
+      DsFederation::Sharing.share!(procedure, partner)
+      deliver_to_partner(procedure)
+
+      procedure.service.update!(telephone: "01 02 03 04 05")
+      deliver_to_partner(procedure)
+      expect(last_procedure_snapshot.dig("service", "telephone")).to eq("01 02 03 04 05")
+
+      login_as administrateur.user, scope: :user
+      other = create(:service, administrateur:, nom: "Nouveau service")
+      page.driver.submit :patch, add_to_procedure_admin_services_path(procedure_id: procedure.id), { procedure: { service_id: other.id } }
+      expect(procedure.reload.service).to eq(other)
+      deliver_to_partner(procedure)
+      expect(last_procedure_snapshot.dig("service", "nom")).to eq("Nouveau service")
+    end
+  end
+
+  scenario "sur une réplique, le manager ne supprime pas la démarche (0.16.0)" do
+    replica, = create_replica_from_partner!(procedure)
+    login_as create(:super_admin), scope: :super_admin
+
+    page.driver.submit :post, discard_manager_procedure_path(replica), {}
+    expect(page).to have_text("elle se modifie uniquement sur son instance d'origine")
+    expect(replica.reload).not_to be_discarded
+  end
+
+  scenario "les autres paramètres modifiés sur A partent vers B (0.16.0)" do
+    DsFederation::Sharing.share!(procedure, partner)
+    deliver_to_partner(procedure)
+
+    procedure.update!(rdv_enabled: true, pro_connect_restriction: "instructeurs")
+    deliver_to_partner(procedure)
+    attributes = fake_partner.events.reverse.find { it["type"].start_with?("procedure.") }.dig("payload", "snapshot", "attributes")
+    expect(attributes).to include("rdv_enabled" => true, "pro_connect_restriction" => "instructeurs")
+  end
+
   context "API GraphQL de DS" do
     let(:token) do
       api_token, secret = APIToken.generate(administrateur)
