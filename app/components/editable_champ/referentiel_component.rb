@@ -10,7 +10,7 @@ class EditableChamp::ReferentielComponent < EditableChamp::EditableChampBaseComp
   def locked_message_id = "#{@champ.html_id}-locked"
 
   def described_by
-    [@champ.describedby_id, @champ.error_id(:value), (locked_message_id if locked?)].compact.join(' ')
+    token_list(input_describedby, (locked_message_id if locked?))
   end
 
   def dsfr_input_classname
@@ -28,6 +28,7 @@ class EditableChamp::ReferentielComponent < EditableChamp::EditableChampBaseComp
       loader: data_sources_data_source_referentiel_path(referentiel_id: referentiel.id, dossier_id: @champ.dossier_id, row_id: @champ.row_id),
       minimum_input_length: DataSources::ReferentielController::MIN_QUERY_LENGTH,
       use_post: true,
+      translations: { search_error: t('.search_error') },
       is_disabled: locked?,
       ariaLabelledbyPrefix: aria_labelledby_prefix,
       labelId: input_label_id(@champ),

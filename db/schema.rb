@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_100100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_buffercache"
   enable_extension "pg_catalog.plpgsql"
@@ -260,7 +260,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100000) do
     t.datetime "updated_at", null: false
   end
 
-  create_table "champs", id: :serial, force: :cascade do |t|
+  create_table "champs", force: :cascade do |t|
     t.string "checkpoint"
     t.datetime "created_at", precision: nil
     t.jsonb "data"
@@ -270,7 +270,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100000) do
     t.string "external_id"
     t.string "external_state"
     t.string "fetch_external_data_exceptions", array: true
-    t.bigint "new_id"
     t.boolean "prefilled"
     t.jsonb "prefilled_original_value"
     t.boolean "private", default: false, null: false

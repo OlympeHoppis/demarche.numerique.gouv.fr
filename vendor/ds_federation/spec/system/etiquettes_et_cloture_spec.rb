@@ -60,7 +60,7 @@ describe "Étiquettes et clôture d'une démarche partagée" do
     select "Autre"
     fill_in "Message d’information remplaçant la démarche", with: "La démarche est remplacée par un formulaire papier."
     within("form[action='#{admin_procedure_archive_path(procedure)}']") { click_on "Clore la démarche" }
-    expect(page).to have_text("cette démarche est close")
+    expect(page).to have_text(/cette démarche est close/i)
 
     deliver_to_partner(procedure)
     closed = fake_partner.events.find { it["type"] == "procedure.closed" }

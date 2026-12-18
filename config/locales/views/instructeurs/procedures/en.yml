@@ -31,6 +31,14 @@ en:
           title: NEW – You can now customize how your notification badges are displayed.
           link: Customize the display now!
         file_tracking: File tracking
+        table_label:
+          a-suivre: "Applications to follow"
+          suivis: "Applications followed by me"
+          traites: "Processed applications"
+          tous: "All applications"
+          expirant: "Applications expiring soon"
+          archives: "Applications to archive"
+          supprimes: "Applications in the trash"
         reinit_display: Your display had to be reset due to a technical issue.
         sva_svr_disabled: "Automatic decision (%{rule}) no longer applies: applications submitted from %{date} onwards get no automatic decision."
       administrators_list:
@@ -56,4 +64,6 @@ en:
         title: Contact
         no_brouillon: There is no draft application
         previous_messages: Previously sent messages
-        message_sent: "%{email} sent this message to %{dossier_count} applicants on %{date}"
+        message_sent:
+          one: "%{email} sent this message to %{count} applicant on %{date}"
+          other: "%{email} sent this message to %{count} applicants on %{date}"

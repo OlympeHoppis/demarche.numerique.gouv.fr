@@ -1234,11 +1234,12 @@ describe Users::DossiersController, type: :controller do
         sign_in(user, login_method: :france_connect_plus, france_connect_information: identity)
       end
 
-      it 'binds it to their identity' do
+      it 'binds it to their identity, whose names replace the ones typed before' do
         get :show, params: { id: dossier.id }
 
         expect(response).to have_http_status(:ok)
         expect(dossier.reload.france_connect_plus_sub).to eq('owner_sub')
+        expect(dossier.individual).to have_attributes(nom: 'DUBOIS', prenom: 'Angela Claire Louise')
       end
     end
 
@@ -1377,7 +1378,7 @@ describe Users::DossiersController, type: :controller do
       let(:procedure) { create(:procedure, :published, public_type_de_champs: [{ type: :repetition, children: [{}] }]) }
       let(:repetition) { dossier.public_root_champs.first.type_de_champ }
       let(:champ) do
-        child = dossier.revision.type_de_champ(repetition.stable_id).flat_children.first
+        child = dossier.type_de_champ(repetition.stable_id).flat_children.first
         dossier.champ_for_update(child, row_id: dossier.champ(repetition.public_id(nil)).row_ids.first, updated_by: user.email)
       end
 
