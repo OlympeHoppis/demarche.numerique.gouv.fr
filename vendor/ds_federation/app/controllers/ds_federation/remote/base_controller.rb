@@ -16,8 +16,11 @@ module DsFederation
       private
 
       def authenticate_instance!
-        token = request.authorization.to_s[/\ABearer (.+)\z/, 1]
-        @current_instance = Token.verify!(token: token, method: request.request_method, path: request.path, body: request.raw_post)
+        # Derrière une passerelle WSO2, « Authorization » porte le jeton de la passerelle : celui de l'instance
+        # arrive dans X-DS-Federation-Token. Sans passerelle, il peut encore arriver dans « Authorization ».
+        token = request.headers[Token::HEADER].presence || request.authorization.to_s[/\ABearer (.+)\z/, 1]
+        @current_instance = Token.verify!(token: token, method: request.request_method,
+                                          path: Token.canonical_path(request.path), body: request.raw_post)
         # Une écriture par minute au plus, pas une par requête.
         if @current_instance.last_seen_at.nil? || @current_instance.last_seen_at < 1.minute.ago
           @current_instance.update_column(:last_seen_at, Time.current)

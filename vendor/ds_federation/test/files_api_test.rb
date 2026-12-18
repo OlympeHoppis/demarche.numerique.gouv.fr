@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# API des fichiers (/api/file) : métadonnées puis contenu, règles d'échange.
+# API des fichiers (/api/files) : contenu seul, règles d'échange.
 class FilesApiTest < FederationTest
   PDF = "%PDF-1.4\n#{'A' * 300_000}\n%%EOF".b
 
@@ -28,19 +28,8 @@ class FilesApiTest < FederationTest
 
   def token(blob = @blob) = CGI.escape(DsFederation::BlobToken.generate(blob))
 
-  test "métadonnées : description et empreintes du fichier" do
-    response = signed_get("/api/file/#{token}/metadata")
-    assert_equal 200, response.status
-    meta = JSON.parse(response.body)
-    assert_equal "piece.pdf", meta["filename"]
-    assert_equal "application/pdf", meta["content_type"]
-    assert_equal PDF.bytesize, meta["byte_size"]
-    assert_equal Digest::SHA256.hexdigest(PDF), meta["sha256"]
-    assert_equal @blob.checksum, meta["checksum_md5"]
-  end
-
   test "contenu : corps brut envoyé en flux, avec son empreinte" do
-    response = signed_get("/api/file/#{token}/content")
+    response = signed_get("/api/files/#{token}")
     assert_equal 200, response.status
     assert_equal "application/pdf", response.media_type
     assert_equal PDF, response.body.b
@@ -51,7 +40,7 @@ class FilesApiTest < FederationTest
 
   test "type non autorisé : 415 avec un message explicite" do
     docx = attach!("PK\x03\x04 contenu", "lettre.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-    response = signed_get("/api/file/#{token(docx)}/metadata")
+    response = signed_get("/api/files/#{token(docx)}")
     assert_equal 415, response.status
     assert_equal "file_type_not_allowed", JSON.parse(response.body)["error"]
     assert_match(/non autorisé/, JSON.parse(response.body)["detail"])
@@ -59,28 +48,31 @@ class FilesApiTest < FederationTest
 
   test "fichier de plus de 8 Mo : 413" do
     big = attach!("%PDF-" + ("x" * (8 * 1024 * 1024)), "gros.pdf", "application/pdf")
-    response = signed_get("/api/file/#{token(big)}/content")
+    response = signed_get("/api/files/#{token(big)}")
     assert_equal 413, response.status
     assert_equal "file_too_large", JSON.parse(response.body)["error"]
   end
 
   test "contenu différent du type annoncé : 422" do
     fake = attach!("MZ exécutable", "faux.pdf", "application/pdf")
-    response = signed_get("/api/file/#{token(fake)}/content")
+    response = signed_get("/api/files/#{token(fake)}")
     assert_equal 422, response.status
     assert_equal "file_content_mismatch", JSON.parse(response.body)["error"]
   end
 
   test "fichier hors démarche partagée, jeton invalide : 404 ; sans jeton signé : 401" do
     other = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(PDF), filename: "x.pdf", content_type: "application/pdf")
-    assert_equal 404, signed_get("/api/file/#{token(other)}/metadata").status
-    assert_equal 404, signed_get("/api/file/n-importe-quoi/metadata").status
-    @session.get("/api/file/#{token}/content")
+    assert_equal 404, signed_get("/api/files/#{token(other)}").status
+    assert_equal 404, signed_get("/api/files/n-importe-quoi").status
+    @session.get("/api/files/#{token}")
     assert_equal 401, @session.response.status
   end
 
-  test "l'ancien point d'accès /api/federation/blobs n'existe plus" do
+  test "les anciens points d'accès (/api/federation/blobs, /api/file/…/metadata|content) n'existent plus" do
     assert_equal 404, signed_get("/api/federation/blobs/#{token}").status
+    assert_equal 404, signed_get("/api/file/#{token}/metadata").status
+    assert_equal 404, signed_get("/api/file/#{token}/content").status
+    assert_equal 404, signed_get("/api/files/#{token}/metadata").status
   end
 
   test "aucun fichier ne peut être poussé : envoi d'événements en multipart refusé" do

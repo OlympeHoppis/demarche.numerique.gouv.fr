@@ -17,7 +17,7 @@ module DsFederation
     attr_accessor :enabled, :instance_id, :api_url, :private_key_pem,
       :mount_path, :file_mount_path, :queue_name, :admin_parent_controller, :token_ttl, :clock_skew, :max_batch_size, :http_timeout,
       :hidden_type_champs, :max_batch_bytes, :allow_http, :replica_admin_allowed, :upload_policy, :replica_graphql_allowed, :profile_email_change,
-      :sharing_right, :manager_parent_controller
+      :sharing_right, :manager_parent_controller, :files_url, :wso2_token_url, :wso2_basic
 
     def initialize
       @enabled = ENV.fetch("DS_FEDERATION_ENABLED", "false") == "true"
@@ -28,7 +28,13 @@ module DsFederation
       @mount_path = ENV.fetch("DS_FEDERATION_MOUNT_PATH", "/api/federation")
       # API des fichiers : même chemin sur les deux instances (l'instance partenaire y est jointe
       # sur l'hôte de son DS_FEDERATION_API_URL).
-      @file_mount_path = ENV.fetch("DS_FEDERATION_FILE_MOUNT_PATH", "/api/file").chomp("/")
+      @file_mount_path = ENV.fetch("DS_FEDERATION_FILE_MOUNT_PATH", "/api/files").chomp("/")
+      # Adresse publique de l'API des fichiers de cette instance, annoncée à l'appairage (GET /instance).
+      # À régler quand l'instance est derrière une passerelle (WSO2) ; sinon l'hôte de DS_FEDERATION_API_URL + /api/files.
+      @files_url = ENV["DS_FEDERATION_FILES_URL"].presence&.chomp("/")
+      # Passerelle WSO2 devant l'API de l'instance PARTENAIRE (voir Wso2) : point /token et basic de sa passerelle.
+      @wso2_token_url = ENV["DS_FEDERATION_WSO2_TOKEN_URL"].presence
+      @wso2_basic = ENV["DS_FEDERATION_WSO2_BASIC"].to_s.strip.delete_prefix("Basic ").strip.presence
       @queue_name = ENV.fetch("DS_FEDERATION_QUEUE", "default") # file déjà écoutée par Sidekiq dans Démarches Numériques
       # Contrôleur dont hérite la page « Partage » : il fournit l'authentification
       # de l'administrateur, la mise en page et retrieve_procedure.
@@ -61,6 +67,17 @@ module DsFederation
       # Contrôleur dont hérite l'action du manager qui donne ou retire ce droit (authentification du super-admin).
       @manager_parent_controller = ENV.fetch("DS_FEDERATION_MANAGER_PARENT_CONTROLLER", "Manager::ApplicationController")
       @replica_graphql_allowed = ENV.fetch("DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED", "").split(",").map(&:strip).reject(&:empty?)
+    end
+
+    # Adresse publique de l'API des fichiers de cette instance.
+    def public_files_url
+      return files_url if files_url.present?
+      return nil if api_url.blank?
+
+      uri = URI.parse(api_url)
+      uri.path = file_mount_path
+      uri.query = nil
+      uri.to_s
     end
 
     def sharing_right_required?

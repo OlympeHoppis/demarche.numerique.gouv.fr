@@ -10,6 +10,7 @@ module DsFederation
         render json: {
           instance_id: DsFederation.config.instance_id,
           api_url: DsFederation.config.api_url,
+          files_url: DsFederation.config.public_files_url,
           protocol_version: PROTOCOL_VERSION,
           gem_version: VERSION,
           jwks: Keys.public_jwks,

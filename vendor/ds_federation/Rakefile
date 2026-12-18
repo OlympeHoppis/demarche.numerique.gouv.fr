@@ -11,3 +11,11 @@ Rake::TestTask.new(:test) do |t|
 end
 
 task default: :test
+
+namespace :openapi do
+  desc "Régénère docs/openapi-instance-{a,b}-<version du protocole>.yaml à partir de docs/openapi.yaml"
+  task :instances do
+    require_relative "docs/openapi_instances"
+    OpenapiInstances.write_all
+  end
+end

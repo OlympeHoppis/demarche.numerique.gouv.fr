@@ -2,29 +2,18 @@
 
 module DsFederation
   module Remote
-    # API des fichiers, sous DS_FEDERATION_FILE_MOUNT_PATH (par défaut /api/file).
+    # API des fichiers, sous DS_FEDERATION_FILE_MOUNT_PATH (par défaut /api/files).
     #
     # Les fichiers ne sont jamais poussés d'une instance vers l'autre : une image (démarche ou dossier)
-    # annonce ses fichiers par un jeton, et l'instance qui la reçoit vient les chercher, en deux appels :
-    #   GET /api/file/:token/metadata  → description du fichier (JSON) et empreintes
-    #   GET /api/file/:token/content   → le fichier seul (corps brut, pas de multipart)
+    # annonce chaque fichier (nom, type, taille, MD5) avec un jeton, et l'instance qui la reçoit vient chercher
+    # le contenu seul :
+    #   GET /api/files/:token  → le fichier (corps brut, pas de multipart, pas de métadonnées en JSON)
     # Aucun point d'accès n'accepte de fichier en entrée.
     #
     # Le fichier doit appartenir à une démarche partagée avec l'instance qui le demande,
     # et respecter FilePolicy (JPEG, PNG, PDF, texte, 8 Mo au plus, contenu conforme au type).
     class FilesController < BaseController
       before_action :load_blob
-
-      def metadata
-        render json: {
-          filename: @blob.filename.to_s,
-          content_type: @type,
-          byte_size: @blob.byte_size,
-          checksum_md5: @blob.checksum,
-          sha256: sha256_hex,
-          content_url: request.path.sub(%r{/metadata\z}, "/content"),
-        }
-      end
 
       def content
         response.headers["Content-Type"] = @type

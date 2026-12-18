@@ -3,7 +3,8 @@
 module DsFederation
   # Pièces jointes (ActiveStorage) dans les images : description à l'envoi, recopie à la réception.
   # Aucun fichier n'est poussé : l'image annonce chaque fichier par un jeton et l'instance qui la reçoit
-  # vient le chercher sur l'API /api/file de l'instance d'origine, en deux appels (métadonnées, puis contenu).
+  # vient chercher le contenu sur l'API /api/files de l'instance d'origine (GET /api/files/:jeton, corps brut).
+  # L'annonce (nom, type, taille, MD5), arrivée dans un appel signé, tient lieu de métadonnées.
   # Un fichier déjà reçu de la même instance avec la même empreinte est réutilisé sans téléchargement.
   #
   # Contrôles (FilePolicy) : JPEG, PNG, PDF, texte, 8 Mo au plus. Un fichier hors règle n'est pas recopié :
@@ -93,62 +94,53 @@ module DsFederation
         .find { _1.metadata.is_a?(Hash) && _1.metadata[ORIGIN_METADATA] == origin.identifier }
     end
 
-    # 1. métadonnées : comparées à l'annonce reçue dans l'image (signée par l'instance d'origine) ;
-    # 2. contenu : taille, MD5, SHA-256 et type réel vérifiés avant de garder le fichier.
+    # Contenu seul, comparé à l'annonce reçue dans l'image (signée par l'instance d'origine) :
+    # taille, MD5, SHA-256 de l'en-tête et type réel vérifiés avant de garder le fichier.
     def download!(origin, file)
       raise Failure, "instance d'origine inconnue pour télécharger #{file['filename']}" if origin.nil?
 
-      meta = fetch_metadata(origin, file)
-      tempfile, headers = origin.client.file_content(file["signed_id"], max_bytes: meta["byte_size"].to_i)
+      tempfile, headers = fetch_content(origin, file)
       begin
-        verify_content!(file, meta, headers, tempfile)
-        ActiveStorage::Blob.create_and_upload!(io: tempfile, filename: file["filename"].to_s, content_type: meta["content_type"],
-                                               metadata: { ORIGIN_METADATA => origin.identifier, "sha256" => meta["sha256"] })
+        sha256 = verify_content!(file, headers, tempfile)
+        ActiveStorage::Blob.create_and_upload!(io: tempfile, filename: file["filename"].to_s, content_type: FilePolicy.normalize_type(file["content_type"]),
+                                               metadata: { ORIGIN_METADATA => origin.identifier, "sha256" => sha256 })
       ensure
         tempfile.close!
       end
     end
 
-    def fetch_metadata(origin, file)
-      meta = origin.client.file_metadata(file["signed_id"])
+    def fetch_content(origin, file)
+      origin.client.file_content(file["signed_id"], max_bytes: file["byte_size"].to_i)
     rescue Client::Failure => e
       # Refus de règle par l'instance d'origine : même traitement qu'un refus local.
       code = e.body.is_a?(Hash) ? e.body["error"].to_s : ""
       raise FilePolicy::Refused.new(code, e.message) if code.start_with?("file_") && code != "file_not_found"
 
       raise
-    else
-      FilePolicy.check_description!(filename: meta["filename"], content_type: meta["content_type"], byte_size: meta["byte_size"])
-      differences = []
-      differences << "taille #{meta['byte_size']} au lieu de #{file['byte_size']}" if meta["byte_size"].to_i != file["byte_size"].to_i
-      differences << "empreinte MD5 différente" if file["checksum"].present? && meta["checksum_md5"] != file["checksum"]
-      if FilePolicy.normalize_type(meta["content_type"]) != FilePolicy.normalize_type(file["content_type"])
-        differences << "type #{meta['content_type']} au lieu de #{file['content_type']}"
-      end
-      differences << "empreinte SHA-256 absente" unless meta["sha256"].to_s.match?(/\A\h{64}\z/)
-      if differences.any?
-        raise IntegrityError, "#{file['filename']} : les métadonnées ne correspondent pas au fichier annoncé (#{differences.join(', ')})"
-      end
-
-      meta
     end
 
-    def verify_content!(file, meta, headers, tempfile)
+    def verify_content!(file, headers, tempfile)
       name = file["filename"]
       size = tempfile.size
-      raise IntegrityError, "#{name} : #{size} octets reçus au lieu de #{meta['byte_size']}" if size != meta["byte_size"].to_i
+      raise IntegrityError, "#{name} : #{size} octets reçus au lieu de #{file['byte_size']}" if size != file["byte_size"].to_i
 
       sha256 = Digest::SHA256.file(tempfile.path).hexdigest
-      raise IntegrityError, "#{name} : empreinte SHA-256 du contenu reçu différente de celle annoncée" if sha256 != meta["sha256"]
-      if headers["sha256"].present? && headers["sha256"] != sha256
-        raise IntegrityError, "#{name} : empreinte SHA-256 de l'en-tête différente du contenu reçu"
+      unless headers["sha256"].to_s.match?(/\A\h{64}\z/)
+        raise IntegrityError, "#{name} : empreinte SHA-256 absente de la réponse"
       end
+      raise IntegrityError, "#{name} : empreinte SHA-256 du contenu reçu différente de celle annoncée" if headers["sha256"] != sha256
 
       md5 = Digest::MD5.file(tempfile.path).base64digest
       raise IntegrityError, "#{name} : empreinte MD5 du contenu reçu différente de celle annoncée" if file["checksum"].present? && md5 != file["checksum"]
 
-      FilePolicy.check_content!(filename: name, content_type: meta["content_type"], head: tempfile.read(64), io: tempfile)
+      if headers["content_type"].present? &&
+         FilePolicy.normalize_type(headers["content_type"]) != FilePolicy.normalize_type(file["content_type"])
+        raise IntegrityError, "#{name} : type #{headers['content_type']} reçu au lieu de #{file['content_type']}"
+      end
+
+      FilePolicy.check_content!(filename: name, content_type: file["content_type"], head: tempfile.read(64), io: tempfile)
       tempfile.rewind
+      sha256
     end
   end
 end

@@ -22,9 +22,12 @@ namespace :ds_federation do
     puts "Identifiant      : #{c.instance_id.presence || '(non défini)'}"
     puts "URL de l'API     : #{c.api_url.presence || '(non définie)'}"
     puts "Clé de signature : #{c.private_key_pem.present? ? 'présente' : 'ABSENTE'}"
+    puts "API des fichiers : #{c.public_files_url.presence || '(non définie)'}"
+    puts "Passerelle WSO2 de l'instance partenaire : " \
+         "#{c.wso2_token_url.present? ? "#{c.wso2_token_url} (basic #{c.wso2_basic.present? ? 'présent' : 'ABSENT'})" : 'aucune'}"
     puts
     DsFederation::Instance.order(:identifier).each do |i|
-      puts "- #{i.identifier} (#{i.status}) #{i.api_url} vue le #{i.last_seen_at || 'jamais'}"
+      puts "- #{i.identifier} (#{i.status}) #{i.api_url} vue le #{i.last_seen_at || 'jamais'}, fichiers : #{i.files_base_url}"
       puts "  ATTENTION : liaison non chiffrée (http), à réserver aux essais" unless i.https?
     end
     puts "Aucune instance appairée." if DsFederation::Instance.none?

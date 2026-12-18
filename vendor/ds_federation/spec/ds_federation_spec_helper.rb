@@ -37,7 +37,7 @@ module DsFederationSpecHelpers
       @files = {}
     end
 
-    # Fichier que B met à disposition (API /api/file de B). Renvoie sa description, à mettre dans une image de dossier.
+    # Fichier que B met à disposition (API /api/files de B). Renvoie sa description, à mettre dans une image de dossier.
     def serve_file(name:, filename:, content:, content_type:)
       token = "jeton-b-#{SecureRandom.hex(8)}"
       files[token] = { filename:, content: content.b, content_type: }
@@ -55,7 +55,7 @@ module DsFederationSpecHelpers
       end
       spec.stub_request(:post, %r{\A#{Regexp.escape(base)}/shared_procedures/[^/]+/events\z}).to_return { |request| receive_events(request) }
       file_base = "http://instance-b.test#{DsFederation.config.file_mount_path}"
-      spec.stub_request(:get, %r{\A#{Regexp.escape(file_base)}/[^/]+/(metadata|content)\z}).to_return { |request| file_response(request) }
+      spec.stub_request(:get, %r{\A#{Regexp.escape(file_base)}/[^/]+\z}).to_return { |request| file_response(request) }
     end
 
     def event_types = events.map { it["type"] }
@@ -81,15 +81,10 @@ module DsFederationSpecHelpers
     end
 
     def file_response(request)
-      token, part = request.uri.path.split("/").last(2)
+      token = request.uri.path.split("/").last
       file = files[CGI.unescape(token)] or return json(404, error: "file_not_found")
       sha256 = Digest::SHA256.hexdigest(file[:content])
-      if part == "metadata"
-        json(200, filename: file[:filename], content_type: file[:content_type], byte_size: file[:content].bytesize,
-                  sha256:, checksum_md5: Digest::MD5.base64digest(file[:content]))
-      else
-        { status: 200, body: file[:content], headers: { "Content-Type" => file[:content_type], "X-Content-SHA256" => sha256 } }
-      end
+      { status: 200, body: file[:content], headers: { "Content-Type" => file[:content_type], "X-Content-SHA256" => sha256 } }
     end
 
     def json(status, payload)

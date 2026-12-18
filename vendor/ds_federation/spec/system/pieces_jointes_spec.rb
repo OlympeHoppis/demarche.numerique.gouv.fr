@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Pièces jointes d'une démarche partagée : contrôle des dépôts dans l'interface de DN (JPEG, PNG, PDF ou texte,
-# 8 Mo au plus) et API des fichiers (/api/file), par laquelle chaque instance va chercher les fichiers de l'autre.
+# 8 Mo au plus) et API des fichiers (/api/files), par laquelle chaque instance va chercher les fichiers de l'autre.
 describe "Pièces jointes d'une démarche partagée" do
   let(:administrateur) { administrateurs.default }
   let(:instructeur) { administrateur.user.instructeur }
@@ -43,16 +43,16 @@ describe "Pièces jointes d'une démarche partagée" do
       expect(file).to include("filename" => "RIB.pdf", "content_type" => "application/pdf")
 
       token = CGI.escape(file["signed_id"])
-      status, metadata = partner_request(:get, "/api/file/#{token}/metadata")
-      expect(status).to eq(200)
-      expect(metadata).to include("filename" => "RIB.pdf", "byte_size" => File.size(pdf_path),
-                                  "sha256" => Digest::SHA256.file(pdf_path).hexdigest)
+      expect(file).to include("byte_size" => File.size(pdf_path), "checksum" => Digest::MD5.file(pdf_path).base64digest)
 
-      status, content = partner_request(:get, "/api/file/#{token}/content", raw: true)
+      status, content = partner_request(:get, "/api/files/#{token}", raw: true)
       expect(status).to eq(200)
       expect(content.b).to eq(File.binread(pdf_path))
 
-      status, = partner_request(:get, "/api/file/#{token}/content", raw: true, signed: false)
+      status, = partner_request(:get, "/api/files/#{token}/metadata")
+      expect(status).to eq(404)
+
+      status, = partner_request(:get, "/api/files/#{token}", raw: true, signed: false)
       expect(status).to eq(401)
     end
 
@@ -83,7 +83,7 @@ describe "Pièces jointes d'une démarche partagée" do
 
     expect(send_from_partner(shared, ["dossier.application_submitted", { snapshot: }])).to eq(["accepted"])
     expect(shared.inbox_events.pluck(:status)).to eq(["applied"])
-    expect(a_request(:get, %r{instance-b\.test/api/file/#{pdf['signed_id']}/content})).to have_been_made.once
+    expect(a_request(:get, %r{instance-b\.test/api/files/#{pdf['signed_id']}\z})).to have_been_made.once
 
     copy = Dossier.joins(:revision).find_by!(procedure_revisions: { procedure_id: replica.id })
     login_as instructeur.user, scope: :user

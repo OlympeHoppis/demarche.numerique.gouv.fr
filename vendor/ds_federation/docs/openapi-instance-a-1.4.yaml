@@ -1,0 +1,1256 @@
+# Généré par docs/openapi_instances.rb à partir de docs/openapi.yaml : ne pas modifier à la main.
+---
+openapi: 3.1.0
+info:
+  title: API de fédération ds_federation — instance A (origine)
+  version: '1.4'
+  summary: API REST entre deux instances Démarches Numériques qui partagent des démarches.
+  description: |
+    API exposée par la gem `ds_federation` sous le préfixe `DS_FEDERATION_MOUNT_PATH`
+    (par défaut `/api/federation`). Elle n'est appelée que par l'instance partenaire.
+
+    ## Rôle de cette instance
+    **Instance A, d'origine de la démarche partagée.** L'administrateur y crée et modifie la démarche ; elle
+    l'emporte en cas de modification simultanée d'un dossier. Cette API n'est appelée que par l'instance B (réplique).
+
+    - B n'appelle pas `POST /shared_procedures` : c'est A qui crée la réplique sur B.
+    - B ne livre jamais d'image de démarche (`procedure.published|revision_published|updated`) : la démarche
+      n'est pas modifiable depuis B.
+    - Une image de dossier venue de B, faite sur un état que A a déjà dépassé (`base_state_id` différent de
+      l'état courant), est acceptée puis écartée : A n'en garde que les nouveaux messages et avis.
+
+    Une même instance peut être A pour une démarche et B pour une autre : la description commune
+    (`openapi.yaml`) couvre les deux rôles.
+
+    ## Passerelle WSO2 (depuis 1.4)
+    Chaque instance est placée derrière sa propre passerelle WSO2 : l'URL de la passerelle et le basic
+    diffèrent entre A et B. Avant d'appeler l'instance partenaire, l'appelant demande un jeton à la passerelle
+    **de l'instance appelée** :
+
+    ```
+    POST {passerelle}/token
+    Authorization: Basic <base64(client_id:secret)>
+    Content-Type: application/x-www-form-urlencoded
+
+    grant_type=client_credentials
+    ```
+
+    Réponse : `{"access_token": "…", "token_type": "Bearer", "expires_in": 3600}`. Le jeton est gardé en cache
+    jusqu'à 60 s avant son expiration, puis redemandé ; un 401 de la passerelle le fait oublier.
+    Il est envoyé dans `Authorization: Bearer <jeton WSO2>` sur **toutes** les routes, `GET /instance` comprise.
+    Réglages de l'appelant : `DS_FEDERATION_WSO2_TOKEN_URL` (point `/token` de la passerelle partenaire) et
+    `DS_FEDERATION_WSO2_BASIC`. Sans ces réglages, les appels vont directement à l'instance partenaire.
+
+    ## Authentification de l'instance
+    Toutes les routes sauf `GET /instance` exigent en plus le jeton de l'instance appelante, dans l'en-tête
+    `X-DS-Federation-Token: <JWT>` (depuis 1.4). Sans passerelle, il est aussi accepté dans
+    `Authorization: Bearer <JWT>` (instances en 1.3), et l'appelant l'y place quand aucune passerelle n'est réglée.
+    La passerelle contrôle l'accès ; ce jeton prouve en plus, de bout en bout, quelle instance a envoyé la requête.
+    Le jeton est signé en **ES256** avec la clé privée de l'instance appelante (`DS_FEDERATION_PRIVATE_KEY`),
+    et vérifié avec la clé publique enregistrée lors de l'appairage (JWKS publié par `GET /instance`).
+
+    | Revendication | Contenu |
+    |---|---|
+    | `iss` | identifiant de l'instance appelante (`DS_FEDERATION_INSTANCE_ID`) |
+    | `aud` | identifiant de l'instance appelée |
+    | `iat`, `exp` | validité de 5 minutes (tolérance d'horloge 30 s) |
+    | `jti` | identifiant unique du jeton, accepté une seule fois (anti-rejeu, depuis la 0.6.0) |
+    | `htm` | méthode HTTP (`GET`, `POST`) |
+    | `htu` | chemin de la requête ramené aux préfixes par défaut `/api/federation` et `/api/files` (ex. `/api/federation/ping`), quels que soient le chemin publié sur la passerelle et le préfixe de montage (depuis 1.4) |
+    | `bdh` | SHA-256 du corps de la requête, en hexadécimal minuscule (corps vide pour un GET) |
+
+    L'en-tête JWT porte `kid` = empreinte JWK (RFC 7638) de la clé.
+    Un jeton valide pour une requête ne l'est pour aucune autre (méthode, chemin et corps liés),
+    et ne peut pas être présenté deux fois : l'appelant en signe un nouveau à chaque requête, y compris pour un nouvel essai.
+
+    ## Événements
+    Chaque instance numérote les événements d'une démarche partagée (`sequence`, à partir de 1, sans trou).
+    Le récepteur les stocke dans l'ordre, ignore les doublons (`event_id`) et répond **409** avec
+    `expected_sequence` s'il en manque un ; l'émetteur renvoie alors depuis ce numéro, ou le récepteur
+    rattrape avec `GET /shared_procedures/{shared_id}/events?after=`.
+    Les images (`snapshot`) sont complètes : appliquer deux fois le même événement donne le même résultat.
+  license:
+    name: AGPL-3.0-or-later
+  x-gem-version: 0.14.0
+servers:
+- url: "{passerelle}/federation/1.0"
+  description: Passerelle WSO2 de l'instance A
+  variables:
+    passerelle:
+      default: https://passerelle-a.example.gouv.fr
+- url: http://127.0.0.1:3000/api/federation
+  description: Instance A locale, sans passerelle
+- url: "{base}/api/federation"
+  description: Instance A, accès direct
+  variables:
+    base:
+      default: https://instance-a.example.gouv.fr
+security:
+- wso2: []
+  instanceJwt: []
+tags:
+- name: Appairage
+- name: Démarches partagées
+- name: Événements
+- name: Fichiers
+paths:
+  "/instance":
+    get:
+      tags:
+      - Appairage
+      summary: Identité et clés publiques de l'instance
+      description: Seule route publique. Lue par `ds_federation:instances:add[api_url]` lors de l'appairage.
+      operationId: getInstance
+      security:
+      - wso2: []
+      responses:
+        '200':
+          description: Identité de l'instance
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstanceIdentity"
+  "/ping":
+    post:
+      tags:
+      - Appairage
+      summary: Vérifie l'appairage et la signature
+      operationId: ping
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Appairage opérationnel
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Pong"
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+  "/shared_procedures/{shared_id}":
+    parameters:
+    - name: shared_id
+      in: path
+      required: true
+      schema:
+        "$ref": "#/components/schemas/SharedProcedureId"
+    get:
+      tags:
+      - Démarches partagées
+      summary: Numéro et adresse de la démarche sur cette instance (depuis 1.2)
+      description: |
+        Appelée par la page « Partage » de l'instance B quand elle ne connaît pas encore le numéro
+        de la démarche sur cette instance (partages faits avant la 1.2).
+        Seule l'instance partenaire de ce partage obtient une réponse.
+      operationId: getSharedProcedure
+      responses:
+        '200':
+          description: Démarche correspondante
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SharedProcedureCreated"
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '404':
+          description: Partage inconnu, ou partagé avec une autre instance
+  "/shared_procedures/{shared_id}/events":
+    parameters:
+    - name: shared_id
+      in: path
+      required: true
+      schema:
+        "$ref": "#/components/schemas/SharedProcedureId"
+    post:
+      tags:
+      - Événements
+      summary: Livre un lot d'événements émis par l'instance B
+      operationId: postEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - events
+              properties:
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    "$ref": "#/components/schemas/ReceivedEvent"
+      responses:
+        '200':
+          description: Lot traité. Chaque événement est accepté, ignoré (doublon) ou refusé (invalide).
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DeliveryResult"
+        '400':
+          description: "`events` n'est pas une liste d'objets (depuis la 0.6.0)"
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '409':
+          description: Trou dans la numérotation. Les événements avant le trou ont été acceptés ; renvoyer à partir de `expected_sequence`.
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DeliveryResult"
+        '413':
+          description: Lot trop grand (plus de 100 événements). Le serveur web peut aussi répondre 413 si le corps dépasse sa limite ; l'émetteur renvoie alors les événements un par un.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    const: batch_too_large
+                  max:
+                    type: integer
+                    example: 100
+    get:
+      tags:
+      - Événements
+      summary: Rattrapage des événements émis par cette instance (A)
+      operationId: getEvents
+      parameters:
+      - name: after
+        in: query
+        description: Renvoie les événements de numéro strictement supérieur.
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 100
+      responses:
+        '200':
+          description: Événements dans l'ordre
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - events
+                - last_sequence
+                properties:
+                  events:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/EmittedEvent"
+                  last_sequence:
+                    type: integer
+                    description: Dernier numéro émis par l'instance appelée pour cette démarche.
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+  "/api/files/{token}":
+    servers:
+    - url: "{passerelle}/files/1.0"
+      description: Passerelle WSO2 de l'instance A
+      variables:
+        passerelle:
+          default: https://passerelle-a.example.gouv.fr
+    - url: http://127.0.0.1:3000
+      description: Instance A locale, sans passerelle
+    - url: "{base}"
+      description: Instance A, accès direct
+      variables:
+        base:
+          default: https://instance-a.example.gouv.fr
+    get:
+      tags:
+      - Fichiers
+      summary: Contenu d'un fichier annoncé dans une image
+      description: |
+        Les fichiers ne sont **jamais poussés** d'une instance vers l'autre : une image de démarche ou de dossier
+        annonce chaque fichier (`attachments[]`, `files[]`) avec son nom, son type, sa taille, son MD5 et un jeton,
+        et l'instance qui reçoit l'image vient chercher le contenu par ce seul appel. Ainsi l'instance B n'envoie
+        jamais de fichier à A : A vient le chercher chez B. Aucun point d'accès de l'API n'accepte de fichier en
+        entrée, ni de corps `multipart/form-data` ; les métadonnées ne passent que par l'annonce (pas de route de
+        métadonnées, depuis la 0.13.0).
+
+        Règles : JPEG, PNG, PDF et texte (`text/plain`, `text/csv`) seulement, **8 Mo** au plus,
+        extension cohérente avec le type, contenu conforme au type (signature du fichier, texte sans caractère de contrôle).
+        Le fichier doit appartenir à une démarche partagée avec l'appelant. Jeton valable 30 jours.
+
+        Corps brut du fichier, envoyé en flux, avec `Content-Length` et l'empreinte SHA-256
+        (`Repr-Digest`, RFC 9530, et `X-Content-SHA256` en hexadécimal, obligatoire). L'appelant interrompt la
+        réception au-delà de la taille annoncée, puis compare à l'annonce la taille, le MD5 et le type, et vérifie le
+        SHA-256 de l'en-tête et le type réel. Si le contenu ne correspond pas, le fichier n'est pas gardé, un nouvel
+        essai est fait plus tard, et le motif est affiché (« 123 octets reçus au lieu de 456 »…).
+      operationId: getFileContent
+      parameters:
+      - "$ref": "#/components/parameters/FileToken"
+      responses:
+        '200':
+          description: Contenu du fichier
+          headers:
+            Content-Length:
+              schema:
+                type: integer
+            Repr-Digest:
+              schema:
+                type: string
+                example: 'sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:'
+            X-Content-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: "^[0-9a-f]{64}$"
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="facture.pdf"
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            text/plain:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '404':
+          "$ref": "#/components/responses/FileNotFound"
+        '413':
+          "$ref": "#/components/responses/FileTooLarge"
+        '415':
+          "$ref": "#/components/responses/FileTypeNotAllowed"
+        '422':
+          "$ref": "#/components/responses/FileContentMismatch"
+components:
+  securitySchemes:
+    wso2:
+      type: oauth2
+      description: Jeton de la passerelle WSO2 de l'instance A (adresse et basic propres à A), demandé par l'instance B avec le basic que A lui a remis.
+      flows:
+        clientCredentials:
+          tokenUrl: https://passerelle-a.example.gouv.fr/token
+          scopes: {}
+    instanceJwt:
+      type: apiKey
+      in: header
+      name: X-DS-Federation-Token
+      description: JWT ES256 de l'instance appelante (iss, aud, iat, exp, jti, htm, htu, bdh).
+  parameters:
+    FileToken:
+      name: token
+      in: path
+      required: true
+      description: Jeton du fichier (champ `signed_id` de l'annonce), encodé pour l'URL.
+      schema:
+        type: string
+  responses:
+    FileNotFound:
+      description: Jeton invalide ou expiré, ou fichier n'appartenant à aucune démarche partagée avec l'appelant.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error: file_not_found
+            detail: fichier inconnu ou jeton expiré
+    FileTooLarge:
+      description: Fichier de plus de 8 Mo.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error: file_too_large
+            detail: 'scan.pdf : 9,4 Mo, au-delà de la limite de 8,0 Mo'
+    FileTypeNotAllowed:
+      description: Type non autorisé (`file_type_not_allowed`), extension incohérente (`file_extension_mismatch`) ou fichier vide (`file_empty`).
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error: file_type_not_allowed
+            detail: 'lettre.docx : type application/msword non autorisé (acceptés : JPEG, PNG, PDF, texte)'
+    FileContentMismatch:
+      description: Le contenu stocké ne correspond pas au type annoncé.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+          example:
+            error: file_content_mismatch
+            detail: 'faux.pdf : le contenu ne correspond pas au type annoncé (PDF)'
+    Unauthorized:
+      description: Jeton absent, expiré, mal signé, instance inconnue ou non approuvée, ou jeton ne correspondant pas à la requête.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+    NotFound:
+      description: Démarche non partagée avec l'appelant, ou ressource introuvable.
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Error"
+  schemas:
+    SharedProcedureId:
+      type: string
+      pattern: "^sp_[0-9a-f-]{36}$"
+      example: sp_5295c5c0-104a-46d0-b792-c08452b16167
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+          example: unauthorized
+        detail:
+          type: string
+          description: Message lisible (en français)
+    InstanceIdentity:
+      type: object
+      required:
+      - instance_id
+      - api_url
+      - protocol_version
+      - jwks
+      properties:
+        instance_id:
+          type: string
+          example: instance-a.local
+        api_url:
+          type: string
+          format: uri
+          example: https://passerelle-a.example.gouv.fr/federation/1.0
+          description: Adresse publique de l'API (celle de la passerelle quand il y en a une)
+        files_url:
+          type: string
+          format: uri
+          example: https://passerelle-a.example.gouv.fr/files/1.0
+          description: Adresse publique de l'API des fichiers (`DS_FEDERATION_FILES_URL`, depuis 1.4). Par défaut l'hôte de api_url suivi de /api/files.
+        protocol_version:
+          type: string
+          example: '1.0'
+        gem_version:
+          type: string
+          example: 0.8.0
+        jwks:
+          type: object
+          properties:
+            keys:
+              type: array
+              items:
+                type: object
+                properties:
+                  kty:
+                    const: EC
+                  crv:
+                    const: P-256
+                  x:
+                    type: string
+                  "y":
+                    type: string
+                  kid:
+                    type: string
+                  alg:
+                    const: ES256
+                  use:
+                    const: sig
+    Pong:
+      type: object
+      properties:
+        pong:
+          const: true
+        instance_id:
+          type: string
+          example: instance-b.local
+        you_are:
+          type: string
+          example: instance-a.local
+        at:
+          type: string
+          format: date-time
+    SharedProcedureCreated:
+      type: object
+      properties:
+        shared_id:
+          "$ref": "#/components/schemas/SharedProcedureId"
+        procedure_id:
+          type: integer
+          description: Identifiant local de la démarche
+        path:
+          type:
+          - string
+          - 'null'
+          description: Adresse de dépôt de la démarche (/commencer/<path>), depuis 1.2
+    DeliveryResult:
+      type: object
+      required:
+      - results
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required:
+            - event_id
+            - status
+            properties:
+              event_id:
+                type: string
+              status:
+                enum:
+                - accepted
+                - duplicate
+                - rejected
+              reason:
+                type: string
+                description: Présent si rejected
+        expected_sequence:
+          type: integer
+          description: Présent seulement en cas de trou (réponse 409).
+    ProcedureStatusPayload:
+      type: object
+      properties:
+        aasm_state:
+          enum:
+          - publiee
+          - close
+          - depubliee
+        closing_reason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - internal_procedure
+          - other
+          -
+        closing_details:
+          type:
+          - string
+          - 'null'
+        replaced_by_shared_id:
+          type:
+          - string
+          - 'null'
+          description: Démarche de remplacement, si elle est elle-même partagée ; sinon le motif devient « other » chez le récepteur.
+    ProcedureSnapshot:
+      type: object
+      required:
+      - format_version
+      - aasm_state
+      - attributes
+      - form
+      properties:
+        format_version:
+          const: 1
+        aasm_state:
+          type: string
+          example: publiee
+        path:
+          type: string
+          example: aide-velo
+        attributes:
+          type: object
+          description: Colonnes de la table procedures recopiées telles quelles (libelle, description, duree_conservation_dossiers_dans_ds, for_individual…).
+          additionalProperties: true
+        administrateurs:
+          type: array
+          items:
+            type: string
+            format: email
+        service:
+          type:
+          - object
+          - 'null'
+          properties:
+            nom:
+              type: string
+            organisme:
+              type: string
+            type_organisme:
+              type: string
+            email:
+              type: string
+            telephone:
+              type: string
+            horaires:
+              type: string
+            adresse:
+              type: string
+            siret:
+              type: string
+        groupe_instructeurs:
+          type: array
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+              closed:
+                type: boolean
+              defaut:
+                type: boolean
+              routing_rule:
+                description: JSON brut de la règle de routage
+              contact_information:
+                type:
+                - object
+                - 'null'
+                description: Coordonnées du groupe (lot 5)
+                properties:
+                  nom:
+                    type: string
+                  email:
+                    type: string
+                  telephone:
+                    type: string
+                  horaires:
+                    type: string
+                  adresse:
+                    type: string
+        form:
+          type: object
+          properties:
+            ineligibilite_enabled:
+              type:
+              - boolean
+              - 'null'
+            ineligibilite_message:
+              type:
+              - string
+              - 'null'
+            ineligibilite_rules:
+              description: JSON brut
+            types_de_champ:
+              type: array
+              description: Dans l'ordre du formulaire. Les stable_id sont conservés à l'identique.
+              items:
+                type: object
+                properties:
+                  stable_id:
+                    type: integer
+                  parent_stable_id:
+                    type:
+                    - integer
+                    - 'null'
+                    description: Bloc répétable parent
+                  type_champ:
+                    type: string
+                    example: text
+                  libelle:
+                    type: string
+                  description:
+                    type:
+                    - string
+                    - 'null'
+                  mandatory:
+                    type: boolean
+                  private:
+                    type: boolean
+                    description: Annotation privée
+                  options:
+                    description: JSON brut
+                  condition:
+                    description: JSON brut
+        labels:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              color:
+                type: string
+              position:
+                type: integer
+        mail_templates:
+          type: object
+          description: Modèles d'e-mails par table (initiated_mails, received_mails, closed_mails, refused_mails, without_continuation_mails, re_instructed_mails, email_templates).
+          additionalProperties:
+            "$ref": "#/components/schemas/TableRows"
+        attestation_templates:
+          type: array
+          description: Modèles d'attestation (lignes brutes) ; "_files" = logo et signature.
+          items:
+            type: object
+            additionalProperties: true
+        files:
+          type: array
+          description: Logo, notice et délibération de la démarche.
+          items:
+            "$ref": "#/components/schemas/Attachment"
+        extras:
+          type: object
+          description: Lot 5. Chaque clé est absente si la version de DS ne connaît pas l'élément.
+          properties:
+            zones:
+              type: array
+              items:
+                type: string
+              description: Acronymes des zones (rapprochées par acronyme)
+            zone:
+              type:
+              - string
+              - 'null'
+              description: Zone principale (acronyme)
+            procedure_tags:
+              type: array
+              items:
+                type: string
+              description: Étiquettes de catégorie (créées si absentes)
+            dossier_submitted_message:
+              type:
+              - object
+              - 'null'
+              description: Message affiché après le dépôt (version publiée)
+              properties:
+                message_on_submit_by_usager:
+                  type:
+                  - string
+                  - 'null'
+                json_body:
+                  description: JSON brut
+            referentiels:
+              type: object
+              description: Référentiel externe par stable_id de champ. authentication_data est transmis en clair dans l'appel signé, puis rechiffré par l'instance qui le reçoit.
+              additionalProperties:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    example: Referentiels::CsvReferentiel
+                  name:
+                    type: string
+                  mode:
+                    type:
+                    - string
+                    - 'null'
+                  headers:
+                    type: array
+                    items:
+                      type: string
+                  authentication_method:
+                    type:
+                    - string
+                    - 'null'
+                  authentication_data:
+                    type:
+                    - object
+                    - 'null'
+                  items:
+                    type: array
+                    description: Lignes du référentiel, dans l'ordre
+                    items:
+                      type: object
+                      properties:
+                        data: {}
+                        option: {}
+    TableRows:
+      type: array
+      description: Lignes copiées telles qu'en base (sans id ni procedure_id ; "_id" = id d'origine).
+      items:
+        type: object
+        additionalProperties: true
+    Attachment:
+      type: object
+      description: Annonce d'un fichier. Elle tient lieu de métadonnées ; seul le contenu est demandé à l'instance qui l'annonce.
+      required:
+      - name
+      - signed_id
+      - filename
+      - content_type
+      - byte_size
+      - checksum
+      properties:
+        name:
+          type: string
+          example: piece_justificative_file
+        signed_id:
+          type: string
+          description: Jeton à passer à GET /api/files/{token} pour obtenir le contenu
+        filename:
+          type: string
+        content_type:
+          type: string
+        byte_size:
+          type: integer
+          maximum: 8388608
+        checksum:
+          type: string
+          description: MD5 en base64
+    DossierSnapshot:
+      type: object
+      required:
+      - format_version
+      - shared_id
+      - attributes
+      - champs
+      properties:
+        format_version:
+          const: 1
+        shared_id:
+          type: string
+          example: sd_0b7e…
+          description: Identifiant partagé du dossier
+        state_id:
+          type: string
+          description: Identifiant de l'état envoyé (0.7.0). Absent avant la 0.7.0.
+        base_state_id:
+          type:
+          - string
+          - 'null'
+          description: 'État connu des deux côtés sur lequel l''image a été faite (0.7.0). L''instance d''origine de la démarche écarte une image de la réplique dont base_state_id n''est pas son état courant (conflit : l''origine l''emporte) ; elle n''en garde que les nouveaux messages et avis.'
+        user_email:
+          type: string
+          format: email
+        groupe_instructeur_label:
+          type:
+          - string
+          - 'null'
+        attributes:
+          type: object
+          description: state, depose_at, en_construction_at, en_instruction_at, processed_at, motivation, for_tiers, mandataire_*, autorisation_donnees, last_*_updated_at, expired_at…
+          additionalProperties: true
+        individual:
+          type:
+          - object
+          - 'null'
+          properties:
+            nom:
+              type: string
+            prenom:
+              type: string
+            gender:
+              type: string
+            birthdate:
+              type:
+              - string
+              - 'null'
+              format: date
+            email:
+              type:
+              - string
+              - 'null'
+            notification_method:
+              type:
+              - string
+              - 'null'
+        etablissement:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+        champs:
+          type: array
+          description: Champs validés (flux main), formulaire et annotations privées.
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                example: Champs::TextChamp
+              stable_id:
+                type: integer
+              row_id:
+                type:
+                - string
+                - 'null'
+              private:
+                type: boolean
+              value:
+                type:
+                - string
+                - 'null'
+              value_json:
+                description: JSON brut
+              data:
+                description: JSON brut
+              external_id:
+                type:
+                - string
+                - 'null'
+              external_state:
+                type:
+                - string
+                - 'null'
+              etablissement:
+                type:
+                - object
+                - 'null'
+              dossier_link_shared_id:
+                type:
+                - string
+                - 'null'
+                description: 'Champ « lien vers un dossier » : dossier visé (sd_…), retraduit en numéro local'
+              referentiel_items:
+                type: object
+                description: Liste déroulante alimentée par un référentiel ; positions des lignes choisies, retraduites en identifiants locaux
+                properties:
+                  positions:
+                    type: array
+                    items:
+                      type: integer
+                  multiple:
+                    type: boolean
+              attachments:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Attachment"
+              geo_areas:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    source:
+                      type: string
+                    geometry:
+                      description: GeoJSON
+                    properties:
+                      type: object
+        labels:
+          type: array
+          description: Noms des étiquettes posées sur le dossier.
+          items:
+            type: string
+        avis:
+          type: array
+          description: Avis d'experts, fusionnés par shared_id.
+          items:
+            type: object
+            properties:
+              shared_id:
+                type: string
+                example: sa_9c2e…
+              expert_email:
+                type: string
+              claimant_type:
+                enum:
+                - Instructeur
+                - Expert
+              claimant_email:
+                type: string
+              introduction:
+                type:
+                - string
+                - 'null'
+              answer:
+                type:
+                - string
+                - 'null'
+              question_label:
+                type:
+                - string
+                - 'null'
+              question_answer:
+                type:
+                - boolean
+                - 'null'
+              confidentiel:
+                type: boolean
+              reminded_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              revoked_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              files:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Attachment"
+        corrections:
+          type: array
+          items:
+            type: object
+            properties:
+              commentaire_shared_id:
+                type: string
+              reason:
+                type: string
+              resolved_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              cancelled_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+        pending_responses:
+          type: array
+          items:
+            type: object
+            properties:
+              commentaire_shared_id:
+                type: string
+              responded_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+        justificatif:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Attachment"
+        attestation:
+          type:
+          - object
+          - 'null'
+          properties:
+            title:
+              type: string
+            created_at:
+              type: string
+              format: date-time
+            files:
+              type: array
+              items:
+                "$ref": "#/components/schemas/Attachment"
+        traitements:
+          type: array
+          description: Historique des décisions, remplace celui du récepteur.
+          items:
+            type: object
+            properties:
+              state:
+                type: string
+              motivation:
+                type:
+                - string
+                - 'null'
+              processed_at:
+                type: string
+                format: date-time
+              instructeur_email:
+                type:
+                - string
+                - 'null'
+        commentaires:
+          type: array
+          description: Messagerie, fusionnée par shared_id (jamais de suppression physique).
+          items:
+            type: object
+            properties:
+              shared_id:
+                type: string
+                example: sm_4f1c…
+              author_kind:
+                enum:
+                - instructeur
+                - expert
+                - usager_ou_systeme
+              email:
+                type: string
+              body:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+              discarded_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              attachments:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Attachment"
+    ReceivedEvent:
+      type: object
+      required:
+      - event_id
+      - protocol_version
+      - shared_procedure_id
+      - origin_instance
+      - sequence
+      - occurred_at
+      - type
+      properties:
+        event_id:
+          type: string
+          description: ULID unique
+          example: 01JEPZ3V6W8Q2H5K9T7M4N1R0B
+        protocol_version:
+          type: string
+          example: '1.0'
+          description: Version majeure identique exigée
+        shared_procedure_id:
+          "$ref": "#/components/schemas/SharedProcedureId"
+        origin_instance:
+          type: string
+          description: Doit être l'instance qui signe la requête
+        sequence:
+          type: integer
+          minimum: 1
+        occurred_at:
+          type: string
+          format: date-time
+        type:
+          type: string
+          enum:
+          - procedure.closed
+          - procedure.unpublished
+          - procedure.reopened
+          - dossier.application_submitted
+          - dossier.application_updated
+          - dossier.application_review_started
+          - dossier.application_returned_to_submitted
+          - dossier.application_approved
+          - dossier.application_rejected
+          - dossier.application_dismissed
+          - dossier.application_review_reopened
+          - dossier.application_changes_requested
+          - dossier.application_review_group_changed
+          - dossier.message_posted
+          - dossier.resync
+          - dossier.updated
+          - dossier.annotations_updated
+          - dossier.labels_updated
+          - dossier.avis_updated
+          - dossier.correction_updated
+          - dossier.attestation_updated
+          - dossier.files_updated
+          description: |
+            - `procedure.closed|unpublished|reopened` : émis par l'une ou l'autre ; payload `ProcedureStatusPayload`.
+            - `dossier.*` : émis par l'instance où l'action a eu lieu ; payload `{snapshot: DossierSnapshot}`.
+        subject:
+          type: object
+          properties:
+            kind:
+              enum:
+              - procedure
+              - dossier
+            shared_id:
+              type: string
+              description: sp_… pour une démarche, sd_… pour un dossier
+        actor:
+          type: object
+        payload:
+          oneOf:
+          - type: object
+            title: Image de dossier
+            properties:
+              snapshot:
+                "$ref": "#/components/schemas/DossierSnapshot"
+          - "$ref": "#/components/schemas/ProcedureStatusPayload"
+      title: Événement émis par B et livré à A
+    EmittedEvent:
+      type: object
+      required:
+      - event_id
+      - protocol_version
+      - shared_procedure_id
+      - origin_instance
+      - sequence
+      - occurred_at
+      - type
+      properties:
+        event_id:
+          type: string
+          description: ULID unique
+          example: 01JEPZ3V6W8Q2H5K9T7M4N1R0B
+        protocol_version:
+          type: string
+          example: '1.0'
+          description: Version majeure identique exigée
+        shared_procedure_id:
+          "$ref": "#/components/schemas/SharedProcedureId"
+        origin_instance:
+          type: string
+          description: Doit être l'instance qui signe la requête
+        sequence:
+          type: integer
+          minimum: 1
+        occurred_at:
+          type: string
+          format: date-time
+        type:
+          type: string
+          enum:
+          - procedure.published
+          - procedure.revision_published
+          - procedure.updated
+          - procedure.closed
+          - procedure.unpublished
+          - procedure.reopened
+          - dossier.application_submitted
+          - dossier.application_updated
+          - dossier.application_review_started
+          - dossier.application_returned_to_submitted
+          - dossier.application_approved
+          - dossier.application_rejected
+          - dossier.application_dismissed
+          - dossier.application_review_reopened
+          - dossier.application_changes_requested
+          - dossier.application_review_group_changed
+          - dossier.message_posted
+          - dossier.resync
+          - dossier.updated
+          - dossier.annotations_updated
+          - dossier.labels_updated
+          - dossier.avis_updated
+          - dossier.correction_updated
+          - dossier.attestation_updated
+          - dossier.files_updated
+          description: |
+            - `procedure.published|revision_published|updated` : émis par l'instance d'origine seulement ; payload `{snapshot: ProcedureSnapshot}`.
+            - `procedure.closed|unpublished|reopened` : émis par l'une ou l'autre ; payload `ProcedureStatusPayload`.
+            - `dossier.*` : émis par l'instance où l'action a eu lieu ; payload `{snapshot: DossierSnapshot}`.
+        subject:
+          type: object
+          properties:
+            kind:
+              enum:
+              - procedure
+              - dossier
+            shared_id:
+              type: string
+              description: sp_… pour une démarche, sd_… pour un dossier
+        actor:
+          type: object
+        payload:
+          oneOf:
+          - type: object
+            title: Image de démarche
+            properties:
+              snapshot:
+                "$ref": "#/components/schemas/ProcedureSnapshot"
+          - type: object
+            title: Image de dossier
+            properties:
+              snapshot:
+                "$ref": "#/components/schemas/DossierSnapshot"
+          - "$ref": "#/components/schemas/ProcedureStatusPayload"
+      title: Événement émis par A, rendu au rattrapage

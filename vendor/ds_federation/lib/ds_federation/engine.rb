@@ -12,10 +12,9 @@ module DsFederation
         app.routes.prepend do
           mount DsFederation::Engine => mount_path, as: "ds_federation"
 
-          # API des fichiers (métadonnées, puis contenu), à part de l'API des événements.
-          scope path: DsFederation.config.file_mount_path, module: "ds_federation/remote", as: "ds_federation_file" do
-            get ":token/metadata", to: "files#metadata", constraints: { token: %r{[^/]+} }, defaults: { format: :json }, as: :metadata
-            get ":token/content", to: "files#content", constraints: { token: %r{[^/]+} }, as: :content
+          # API des fichiers (contenu seul), à part de l'API des événements.
+          scope path: DsFederation.config.file_mount_path, module: "ds_federation/remote", as: "ds_federation_files" do
+            get ":token", to: "files#content", constraints: { token: %r{[^/]+} }, as: :content
           end
 
           # Page « Partage » d'une démarche, à côté des pages d'administration existantes.

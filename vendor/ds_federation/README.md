@@ -6,6 +6,9 @@ sans modifier le code de l'application. Spécification : voir le document « Dé
 **Version 0.11.2 = lots 1 à 5 + revue de code + règles du 10 décembre + API des fichiers + contrôle des dépôts + API GraphQL + changement d'adresse des usagers** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
+Une description par rôle, versionnée par la version du protocole et tirée de celle-ci par `rake openapi:instances` :
+[instance A, origine](docs/openapi-instance-a-1.5.yaml) et [instance B, réplique](docs/openapi-instance-b-1.5.yaml)
+(protocole 1.5, gem 0.15.0). Les versions précédentes restent dans `docs/` (1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
 
 - Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
 - Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
@@ -97,8 +100,8 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 
 - Les usagers absents de l'instance réceptrice y sont créés sans mot de passe utilisable.
 - Seuls les champs validés (flux `main`) sont recopiés ; une modification en cours non soumise reste locale.
-- Les pièces jointes sont récupérées sur l'instance d'origine (`GET /api/file/:jeton/metadata` puis `/content`), vérifiées par
-  leur empreinte, et réutilisées si elles n'ont pas changé.
+- Les pièces jointes sont récupérées sur l'instance d'origine (`GET /api/files/:jeton`, contenu seul, décrit par l'annonce de
+  l'image), vérifiées par leur taille, leurs empreintes et leur type, et réutilisées si elles n'ont pas changé.
 - Un événement refusé suspend la démarche ; après correction : `bin/rails 'ds_federation:retry[<shared_id>]'`.
 - Messagerie : chaque message reçoit un identifiant partagé ; l'instance réceptrice ajoute les messages
   inconnus et met à jour les autres, sans e-mail. Un instructeur inconnu de l'instance réceptrice y est
@@ -230,6 +233,26 @@ DS_FEDERATION_API_URL=http://localhost:3000/api/federation          # URL publiq
 DS_FEDERATION_PRIVATE_KEY="-----BEGIN EC PRIVATE KEY-----\n...\n-----END EC PRIVATE KEY-----"   # ligne donnée par keys:generate
 ```
 
+### Passerelle WSO2 (0.14.0)
+
+Chaque instance est derrière sa propre passerelle WSO2, avec sa propre adresse et son propre basic. Sur chaque
+instance, on règle **la passerelle de l'autre** (celle qu'elle appelle) et **ses propres adresses publiques** :
+
+```bash
+# Sur A (B se règle de la même façon, avec les valeurs de A)
+DS_FEDERATION_API_URL=https://passerelle-a.example.gouv.fr/federation/1.0   # API de A, vue à travers la passerelle de A
+DS_FEDERATION_FILES_URL=https://passerelle-a.example.gouv.fr/files/1.0      # API des fichiers de A, à travers la passerelle de A
+DS_FEDERATION_WSO2_TOKEN_URL=https://passerelle-b.example.gouv.fr/token     # point /token de la passerelle de B
+DS_FEDERATION_WSO2_BASIC=Y2xpZW50LWE6c2VjcmV0                               # basic remis par B (base64 de client_id:secret)
+```
+
+Avant chaque appel vers B, A demande un jeton à la passerelle de B (`POST /token`, en-tête `Authorization: Basic …`,
+`grant_type=client_credentials`), le garde en cache jusqu'à 60 s avant son expiration et l'envoie dans
+`Authorization: Bearer …`. Le jeton signé de A part dans l'en-tête `X-DS-Federation-Token` : la passerelle de B
+doit le transmettre tel quel à l'application, ainsi que le corps de la requête. Les chemins signés ne dépendent pas
+du chemin publié sur la passerelle. Sans `DS_FEDERATION_WSO2_TOKEN_URL`, A appelle B directement, comme avant.
+Une instance n'a qu'une passerelle partenaire : elle ne parle qu'à une seule instance derrière WSO2.
+
 Redémarrez le serveur, puis vérifiez :
 
 ```bash
@@ -260,11 +283,11 @@ bin/rails 'ds_federation:instances:ping[instance-b.local]'
 | Méthode et chemin | Authentification | Rôle |
 | --- | --- | --- |
 | `GET /instance` | aucune | Identifiant, version du protocole, clés publiques (JWKS) |
+| `GET /health` | aucune (passerelle WSO2 seulement) | État de santé pour la passerelle : `{"status":"ok"}` (200) ou `{"status":"ko"}` (503), avec `Content-Length` (0.15.0) |
 | `POST /ping` | jeton signé | Test d'appairage |
 | `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
 | `GET /shared_procedures/:shared_id` | jeton signé | Numéro et adresse de la démarche sur cette instance (1.2) |
-| `GET /api/file/:jeton/metadata` | jeton signé | Fichiers, étape 1 : description et empreintes (hors préfixe `/api/federation`) |
-| `GET /api/file/:jeton/content` | jeton signé | Fichiers, étape 2 : contenu brut |
+| `GET /api/files/:jeton` | jeton signé | Contenu brut d'un fichier annoncé dans une image (hors préfixe `/api/federation`, 0.13.0 ; à l'adresse `files_url` annoncée, 0.14.0) |
 | `POST /shared_procedures/:shared_id/events` | jeton signé | Réception d'un lot d'événements (100 au plus) |
 | `GET /shared_procedures/:shared_id/events?after=N` | jeton signé | Rattrapage : événements émis après la séquence N |
 
