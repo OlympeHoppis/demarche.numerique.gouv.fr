@@ -8,7 +8,7 @@ ActiveRecord::Migration.suppress_messages do
     migration = File.basename(file, ".rb").sub(/\A\d+_/, "").camelize.constantize.new
     ActiveRecord::Base.transaction { migration.migrate(:up) }
   rescue ActiveRecord::StatementInvalid => e
-    raise unless e.cause in PG::DuplicateTable
+    raise unless e.cause in PG::DuplicateTable | PG::DuplicateColumn
   end
 end
 ActiveRecord::Base.descendants.each(&:reset_column_information)

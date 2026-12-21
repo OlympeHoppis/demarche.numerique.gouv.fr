@@ -9,6 +9,7 @@ module DsKeycloak
       ::ProConnectLoginComponent.prepend(ProConnectLoginComponentHook) unless ::ProConnectLoginComponent <= ProConnectLoginComponentHook
       ::ProConnectAdministrateurAnnouncementComponent.prepend(ProConnectAnnouncementHook) unless ::ProConnectAdministrateurAnnouncementComponent <= ProConnectAnnouncementHook
       ::Users::SessionsController.prepend(SessionsControllerHook) unless ::Users::SessionsController <= SessionsControllerHook
+      ::Dossier.prepend(DossierIdentityHook) unless ::Dossier <= DossierIdentityHook
     end
 
     # Annonce « ProConnect bientôt obligatoire pour les administrateurs » retirée.
@@ -20,6 +21,38 @@ module DsKeycloak
     module ProConnectLoginComponentHook
       def render_in(view_context, &)
         DsKeycloak::LoginButton.render(view_context, url: @url, heading_level: @heading_level || :h2)
+      end
+    end
+
+    # Étape d'identité du dossier : prénom et nom Keycloak proposés dans les cases restées vides, modifiables
+    # (ceux de l'usager, ou ceux du mandataire sur un dossier pour un tiers). Le préremplissage de DN
+    # (FranceConnect, ProConnect) passe avant : seules les cases qu'il laisse vides sont remplies.
+    module DossierIdentityHook
+      def prefill_individual_from(...)
+        super
+        ds_keycloak_prefill_identity
+      end
+
+      def assign_for_tiers(...)
+        super
+        ds_keycloak_prefill_identity
+      end
+
+      private
+
+      def ds_keycloak_prefill_identity
+        return unless procedure&.for_individual?
+
+        given_name, family_name = DsKeycloak::Identity.names_for(user)
+        return if given_name.nil?
+
+        if for_tiers?
+          self.mandataire_first_name = given_name if mandataire_first_name.blank?
+          self.mandataire_last_name = family_name if mandataire_last_name.blank?
+        elsif individual
+          individual.prenom = given_name if individual.prenom.blank?
+          individual.nom = family_name if individual.nom.blank?
+        end
       end
     end
 

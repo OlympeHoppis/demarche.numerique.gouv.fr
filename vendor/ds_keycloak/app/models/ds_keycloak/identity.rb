@@ -28,12 +28,22 @@ module DsKeycloak
           identity = nil
         end
 
-        if identity
+        user = if identity
           identity.user.tap { sync_email!(it, auth.email) }
         else
           link!(auth)
         end
+
+        where(sub: auth.sub).update_all(given_name: auth.given_name, family_name: auth.family_name, updated_at: Time.current)
+        user
       end
+    end
+
+    # Prénom et nom Keycloak de l'usager (nil sans connexion Keycloak depuis 0.2.0).
+    def self.names_for(user)
+      return if user.nil? || !table_exists?
+
+      find_by(user_id: user.id)&.then { [it.given_name, it.family_name] if it.given_name.present? && it.family_name.present? }
     end
 
     def self.link!(auth)
