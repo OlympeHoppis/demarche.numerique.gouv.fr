@@ -6,6 +6,9 @@ require "ds_keycloak/hooks"
 
 module DsKeycloak
   class Engine < ::Rails::Engine
+    # Tâche de copie de la migration : bin/rails ds_keycloak:install:migrations
+    engine_name "ds_keycloak"
+
     # Les routes sont ajoutées par la gem elle-même, avant celles de l'application :
     # aucune modification de config/routes.rb dans Démarches Numériques.
     initializer "ds_keycloak.routes" do |app|

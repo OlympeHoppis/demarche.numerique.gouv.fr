@@ -39,11 +39,14 @@ module DsKeycloak
       return failure(:invalid_state) if !valid_state?(expected_state) || params[:code].blank? || nonce.blank?
 
       auth = DsKeycloak::Client.authenticate(code: params[:code], nonce:, redirect_uri:)
+      return failure(:sub_missing) if auth.sub.blank?
       return failure(:email_missing) if auth.email.blank?
       return failure(:email_unverified) if DsKeycloak.config.require_verified_email && !auth.email_verified?
 
-      sign_in_from_keycloak(find_or_create_user(auth.email), auth)
+      sign_in_from_keycloak(DsKeycloak::Identity.user_for!(auth), auth)
       redirect_to stored_location_for(:user) || root_path
+    rescue DsKeycloak::Identity::EmailTaken
+      failure(:email_taken)
     rescue *OIDC_ERRORS => e
       failure(:unavailable, e)
     end
@@ -57,25 +60,6 @@ module DsKeycloak
       set_pro_connect_session_info_cookie(user.id, mfa: true) if auth.mfa?
       replace_session(user, login_method: DsKeycloak.config.session_login_method.to_sym)
       user.update_preferred_domain(Current.host) if user.respond_to?(:update_preferred_domain)
-    end
-
-    # Même rapprochement que ProConnect : par adresse e-mail, compte créé confirmé s'il n'existe pas.
-    def find_or_create_user(email)
-      user = User.find_by(email:)
-
-      if user.nil?
-        user = User.create!(
-          email:,
-          password: Devise.friendly_token[0, 20],
-          confirmed_at: Time.current,
-          email_verified_at: Time.current
-        )
-        user.after_confirmation
-      elsif user.email_verified_at.nil?
-        user.update!(email_verified_at: Time.current)
-      end
-
-      user
     end
 
     def valid_state?(expected_state)
