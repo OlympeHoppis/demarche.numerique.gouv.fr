@@ -185,6 +185,20 @@ describe "Connexion Keycloak à la place de FranceConnect et ProConnect", type: 
       expect(response).to redirect_to("/keycloak/login")
     end
 
+    it "n'affiche pas, une fois connecté, l'alerte « vous devez vous connecter » d'une page visitée déconnecté" do
+      get "/profil"
+      expect(response).to redirect_to(new_user_session_path)
+      get "/users/sign_in"
+      expect(response).to redirect_to(a_string_starting_with("#{DsKeycloakSpecHelpers::OIDC}/auth?"))
+      @keycloak_nonce = Rack::Utils.parse_query(URI(response.location).query).fetch("nonce")
+      get "/keycloak/callback", params: { code: "kc-code", state: Rack::Utils.parse_query(URI(response.location).query).fetch("state") }
+
+      expect(response).to redirect_to("/profil")
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(I18n.t("devise.failure.unauthenticated"))
+    end
+
     it "affiche l'erreur sans boucler vers Keycloak" do
       get "/keycloak/login"
       get "/keycloak/callback", params: { error: "access_denied" }

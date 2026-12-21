@@ -19,6 +19,9 @@ module DsKeycloak
     ].freeze
 
     def login
+      # Messages destinés à la page de connexion de DN (« Vous devez vous connecter… »), qu'on saute pour aller chez
+      # Keycloak : sans cela, ils resteraient en session et s'afficheraient une fois connecté.
+      flash.discard
       state = SecureRandom.hex(16)
       nonce = SecureRandom.hex(16)
       write_cookie(STATE_COOKIE, state)

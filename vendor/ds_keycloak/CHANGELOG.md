@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Corrigé : après un passage déconnecté sur une page de DN, l'alerte « Vous devez vous connecter ou vous enregistrer
+  pour continuer » s'affichait une fois reconnecté par Keycloak (message de la page de connexion de DN, sautée pour
+  aller chez Keycloak).
+
 ## 0.2.0
 
 - Compte DN rattaché à l'identifiant Keycloak (`sub`) : un changement d'adresse dans Keycloak met à jour l'adresse du
