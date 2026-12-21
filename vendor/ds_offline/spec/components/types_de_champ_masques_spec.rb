@@ -21,3 +21,15 @@ describe TypesDeChampEditor::TypeDeChampSelectorComponent, type: :component do
     expect(values).not_to include('siret')
   end
 end
+
+describe "Flags des types de champ masqués" do
+  it "sont déclarés dans Flipper, que DN met en mode strict en développement" do
+    strict = Flipper.new(Flipper::Adapters::Strict.new(Flipper.adapter))
+    allow(Flipper).to receive(:enabled?) { |*args| strict.enabled?(*args) }
+
+    flag = TypesDeChamp::CarteTypeDeChamp.feature_flag
+
+    expect(Flipper.exist?(flag)).to be(true)
+    expect { Flipper.enabled?(flag, create(:procedure)) }.not_to raise_error
+  end
+end
