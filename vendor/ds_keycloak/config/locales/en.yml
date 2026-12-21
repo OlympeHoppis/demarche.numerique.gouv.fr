@@ -14,3 +14,5 @@ en:
       email_missing: "%{provider} did not provide an email address for your account. Contact your administrator."
       email_unverified: "Your email address is not verified in %{provider}. Verify it before signing in."
       unavailable: "Signing in with %{provider} is temporarily unavailable. Please try again later."
+      sub_missing: "%{provider} did not provide the identifier of your account. Contact your administrator."
+      email_taken: "The email address of your %{provider} account is already used by another account. Contact your administrator."

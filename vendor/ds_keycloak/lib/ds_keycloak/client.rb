@@ -16,6 +16,10 @@ module DsKeycloak
 
       def email = claims["email"].to_s.strip.downcase.presence
 
+      def given_name = claims["given_name"].to_s.strip.presence
+
+      def family_name = claims["family_name"].to_s.strip.presence
+
       def email_verified? = [true, "true"].include?(claims["email_verified"])
 
       def mfa?

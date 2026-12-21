@@ -10,8 +10,17 @@ sans modifier le code de l'application : la gem s'installe par une ligne du `Gem
 - **Adresses** : `/france_connect`, `/france_connect_plus`, `/pro_connect`, `/pro_connect/login` et `/pro_connect/required`
   mènent à Keycloak. Les pages « commencer » de DN mémorisent la démarche avant d'y renvoyer : l'usager revient donc sur
   la démarche une fois connecté.
-- **Compte** : rapprochement par adresse e-mail, comme ProConnect. Un compte DN confirmé est créé à la première connexion.
+- **Compte** : le compte DN est rattaché à l'identifiant Keycloak (`sub`), qui ne change jamais. À la première connexion,
+  il est trouvé par adresse e-mail (comme ProConnect) ou créé confirmé, puis rattaché.
   Une adresse non vérifiée dans Keycloak (`email_verified` faux) est refusée.
+- **Changement d'adresse** : quand l'adresse change dans Keycloak, celle du compte DN est mise à jour à la connexion
+  suivante, sans e-mail de confirmation. Dossiers, rôles (instructeur, expert, administrateur) et historique restent sur
+  le même compte. Si la nouvelle adresse appartient déjà à un autre compte DN, la connexion est refusée avec un message
+  (pas de fusion) : un administrateur règle le doublon. Une adresse changée dans le profil DN est remise à celle de
+  Keycloak à la connexion suivante.
+- **Identité du dossier** : au démarrage d'un dossier, le prénom et le nom donnés par Keycloak (`given_name`,
+  `family_name`, relus à chaque connexion) remplissent les cases restées vides, modifiables par l'usager. Sur un dossier
+  pour un tiers, ils vont au mandataire, pas au bénéficiaire. Le préremplissage FranceConnect ou ProConnect de DN passe avant.
 - **Instructeurs** : si Keycloak atteste d'un double facteur (valeurs `amr` ou `acr` réglables), l'instructeur est dispensé
   du lien de confirmation par e-mail, comme avec ProConnect. Sinon, le parcours de DN est inchangé.
 - **Déconnexion** : après celle de DN, la session Keycloak est fermée aussi (déconnexion initiée par le client).
@@ -20,7 +29,7 @@ sans modifier le code de l'application : la gem s'installe par une ligne du `Gem
 
 Points d'accroche dans DN (tous par la gem) : routes ajoutées avant celles de l'application, gabarit
 `shared/_france_connect_login` remplacé (`app/view_overrides`), `Module#prepend` sur `ProConnectLoginComponent`,
-`ProConnectAdministrateurAnnouncementComponent` et `Users::SessionsController` (voir `lib/ds_keycloak/hooks.rb`).
+`ProConnectAdministrateurAnnouncementComponent`, `Users::SessionsController` et `Dossier` (voir `lib/ds_keycloak/hooks.rb`).
 
 ## Installation
 
@@ -28,6 +37,15 @@ Points d'accroche dans DN (tous par la gem) : routes ajoutées avant celles de l
 # Gemfile de Démarches Numériques
 gem 'ds_keycloak', path: 'vendor/ds_keycloak'
 ```
+
+Puis créer la table de la gem (et ses colonnes) (`ds_keycloak_identities`, aucune table de DN modifiée) :
+
+```sh
+bin/rails ds_keycloak:install:migrations
+bin/rails db:migrate
+```
+
+Tant que la table n'existe pas, le rapprochement se fait par adresse e-mail seule (comportement de 0.1.0).
 
 Ne pas renseigner les variables FranceConnect (`FC_PARTICULIER_*`) ni ProConnect (`PRO_CONNECT_*`).
 

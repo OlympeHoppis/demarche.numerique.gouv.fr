@@ -12,7 +12,7 @@ Gem::Specification.new do |spec|
   spec.license     = "AGPL-3.0-or-later"
   spec.required_ruby_version = ">= 3.4"
 
-  spec.files = Dir["{app,config,lib}/**/*", "README.md", "CHANGELOG.md"]
+  spec.files = Dir["{app,config,db,lib}/**/*", "README.md", "CHANGELOG.md"]
 
   spec.add_dependency "openid_connect", ">= 2.0"
   spec.add_dependency "rails", ">= 7.1"

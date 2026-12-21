@@ -1,5 +1,18 @@
 # frozen_string_literal: true
 
+# Table de la gem : absente du schéma de DN (db/schema.rb), créée ici dans la base de test si besoin.
+# Une migration déjà passée (table déjà là) est annulée en bloc par sa transaction.
+ActiveRecord::Migration.suppress_messages do
+  Dir[File.expand_path("../db/migrate/*.rb", __dir__)].sort.each do |file|
+    require file
+    migration = File.basename(file, ".rb").sub(/\A\d+_/, "").camelize.constantize.new
+    ActiveRecord::Base.transaction { migration.migrate(:up) }
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless e.cause in PG::DuplicateTable | PG::DuplicateColumn
+  end
+end
+ActiveRecord::Base.descendants.each(&:reset_column_information)
+
 # Royaume Keycloak simulé par WebMock : découverte, clés, jetons et userinfo.
 module DsKeycloakSpecHelpers
   ISSUER = "https://sso.test/realms/dn"

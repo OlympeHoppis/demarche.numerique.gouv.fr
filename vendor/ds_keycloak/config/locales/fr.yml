@@ -15,3 +15,5 @@ fr:
       email_missing: "%{provider} n’a pas transmis d’adresse électronique pour votre compte. Contactez votre administrateur."
       email_unverified: "Votre adresse électronique n’est pas vérifiée dans %{provider}. Vérifiez-la avant de vous connecter."
       unavailable: "La connexion avec %{provider} est momentanément indisponible. Veuillez réessayer plus tard."
+      sub_missing: "%{provider} n’a pas transmis l’identifiant de votre compte. Contactez votre administrateur."
+      email_taken: "L’adresse électronique de votre compte %{provider} est déjà utilisée par un autre compte. Contactez votre administrateur."
