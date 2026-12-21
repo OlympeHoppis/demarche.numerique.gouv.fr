@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (21/12/2026)
+
+- Flags `ds_offline_<type>` déclarés dans Flipper au premier usage : en développement, le mode strict de Flipper
+  faisait échouer l'éditeur des démarches (« Could not find feature »).
+
 ## 0.1.0 (18/12/2026)
 
 - Types de champ dépendant d'Internet retirés de l'éditeur (dont Carte), réactivables par démarche avec un flag Flipper.

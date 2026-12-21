@@ -5,8 +5,12 @@ module DsOffline
   module Hooks
     # Un type de champ masqué reçoit un feature flag Flipper propre à la gem (ds_offline_<type>) :
     # l'éditeur de DN ne le propose plus, sauf aux démarches pour lesquelles un super-admin active ce flag.
+    # Le flag est déclaré dans Flipper au premier usage : en développement, DN met Flipper en mode strict,
+    # qui refuse un flag inconnu.
     module TypeDeChampMasque
-      def feature_flag = :"ds_offline_#{sti_name}"
+      def feature_flag
+        :"ds_offline_#{sti_name}".tap { ::Flipper.add(it) unless ::Flipper.exist?(it) }
+      end
     end
 
     # Tâche planifiée qui n'appelle que des services d'Internet : jamais programmée.
