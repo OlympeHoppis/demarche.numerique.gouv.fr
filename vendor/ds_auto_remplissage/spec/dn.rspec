@@ -1,0 +1,6 @@
+-I spec
+-I vendor/ds_auto_remplissage/spec
+--require ds_auto_remplissage_env
+--require rails_helper
+--default-path vendor/ds_auto_remplissage/spec
+--color

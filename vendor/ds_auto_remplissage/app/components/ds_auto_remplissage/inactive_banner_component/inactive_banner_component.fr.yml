@@ -1,0 +1,4 @@
+---
+fr:
+  title: "L’auto-remplissage par %{service} n’est pas actif pour cette démarche."
+  body: "Les champs concernés ne sont plus remplis automatiquement : les usagers doivent les saisir."

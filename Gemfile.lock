@@ -8,6 +8,13 @@ GIT
       sidekiq (>= 7.0, < 9)
 
 PATH
+  remote: vendor/ds_auto_remplissage
+  specs:
+    ds_auto_remplissage (0.1.0)
+      flipper (>= 1.4)
+      rails (>= 7.1)
+
+PATH
   remote: vendor/ds_federation
   specs:
     ds_federation (0.16.0)
@@ -992,6 +999,7 @@ DEPENDENCIES
   discard
   dotenv-rails
   dry-monads
+  ds_auto_remplissage!
   ds_federation!
   ds_keycloak!
   ds_offline!
