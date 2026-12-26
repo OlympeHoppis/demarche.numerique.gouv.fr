@@ -43,7 +43,7 @@ describe "Synchronisation des dossiers entre les instances" do
 
       visit messagerie_instructeur_dossier_path(procedure, dossier)
       fill_in "commentaire_body", with: "Bonjour, il manque le procès-verbal de l'assemblée générale."
-      click_on "Envoyer le message"
+      click_on_send_message
       expect(page).to have_text("Message envoyé")
 
       shared = deliver_to_partner(procedure)
