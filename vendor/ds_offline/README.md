@@ -51,3 +51,6 @@ Depuis la racine de DN :
 ```sh
 bundle exec rspec --options vendor/ds_offline/spec/dn.rspec
 ```
+
+`spec/system/navigateur_spec.rb` se joue dans Chromium (Playwright, comme les tests `js: true` de DN) :
+`bun playwright install chromium` une fois.

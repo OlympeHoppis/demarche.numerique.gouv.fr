@@ -326,7 +326,7 @@ Le processus de test joue l'instance A (`instance-a.test`, partage activé) ; l'
 ce que A envoie à B est intercepté (WebMock) et enregistré, ce que B envoie à A est une vraie requête signée avec la
 clé de B, jouée sur l'API de A. Les tables de la gem sont créées dans la base de test de DN si elles manquent.
 
-Parcours couverts (42 scénarios, 9 fichiers) :
+Parcours couverts (46 scénarios, 10 fichiers) :
 
 - `partage_demarche_spec.rb` : carte et page « Partage », droit de partage dans le manager, brouillon (partage
   activé puis désactivé), publication depuis l'écran de DN avec création de la réplique sur B, refus de B puis
@@ -346,7 +346,9 @@ Parcours couverts (42 scénarios, 9 fichiers) :
 - `decisions_et_suivi_spec.rb` : acceptation, refus, classement sans suite, annotation privée, demande de correction,
   archivage et corbeille ; décision de B affichée à l'usager de A sans second e-mail ;
 - `revisions_et_erreurs_spec.rb` : nouvelle version publiée dans les deux sens, événement refusé affiché sur la page
-  « Partage » et suite de la synchronisation suspendue.
+  « Partage » et suite de la synchronisation suspendue ;
+- `navigateur_spec.rb` : dépôt, décision, pièce jointe d'un message et étiquette joués dans Chromium, JavaScript de DN
+  compris (Playwright, comme les tests `js: true` de DN : `bun playwright install chromium` une fois).
 
 Depuis la racine de Démarches Numériques (même préparation que ses tests système : base de test, `bun install`, assets) :
 
