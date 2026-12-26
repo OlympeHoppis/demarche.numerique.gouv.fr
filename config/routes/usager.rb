@@ -78,6 +78,7 @@ scope module: 'users', defaults: { nav_bar_profile: :user } do
       get 'attestation'
       get 'justificatif_motivation'
       get 'transferer', to: 'dossiers#transferer'
+      get 'actions', to: 'dossiers#actions_panel', as: :actions_panel
       post 'transferer', to: 'transfers#create', as: :transfer
       get 'attestation_depot', format: :pdf
       get 'papertrail', to: 'dossiers#attestation_depot', format: :pdf
@@ -108,7 +109,6 @@ scope module: 'users', defaults: { nav_bar_profile: :user } do
   delete 'france_connect_information' => 'profil#destroy_fci'
   delete 'profil/sessions/:id', to: 'profil#revoke_session', as: :revoke_session
   delete 'profil/sessions', to: 'profil#revoke_other_sessions', as: :revoke_other_sessions
-  patch 'preferred_domain', to: 'profil#preferred_domain'
   get 'fermeture/:path', to: 'commencer#closing_details', as: :closing_details
   get 'introuvable/:path', to: 'commencer#not_found', as: :not_found
 end
