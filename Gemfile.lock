@@ -24,7 +24,7 @@ PATH
 PATH
   remote: vendor/ds_offline
   specs:
-    ds_offline (0.1.1)
+    ds_offline (0.1.2)
       rails (>= 7.1)
 
 GEM
