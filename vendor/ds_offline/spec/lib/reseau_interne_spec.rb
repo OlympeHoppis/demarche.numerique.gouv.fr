@@ -2,15 +2,15 @@
 
 describe "Webhooks vers le réseau interne" do
   it "autorise les plages privées" do
-    expect(PublicAddressResolver.private_address?("10.1.2.3")).to be(false)
-    expect(PublicAddressResolver.private_address?("192.168.4.5")).to be(false)
-    expect(PublicAddressResolver.private_address?("fd12::1")).to be(false)
+    expect(URLValidator.private_ip?(IPAddr.new("10.1.2.3"))).to be(false)
+    expect(URLValidator.private_ip?(IPAddr.new("192.168.4.5"))).to be(false)
+    expect(URLValidator.private_ip?(IPAddr.new("fd12::1"))).to be(false)
   end
 
   it "refuse toujours la boucle locale et les adresses link-local" do
-    expect(PublicAddressResolver.private_address?("127.0.0.1")).to be(true)
-    expect(PublicAddressResolver.private_address?("169.254.169.254")).to be(true)
-    expect(PublicAddressResolver.private_address?("::1")).to be(true)
+    expect(URLValidator.private_ip?(IPAddr.new("127.0.0.1"))).to be(true)
+    expect(URLValidator.private_ip?(IPAddr.new("169.254.169.254"))).to be(true)
+    expect(URLValidator.private_ip?(IPAddr.new("::1"))).to be(true)
   end
 
   it "accepte l'URL d'un webhook qui vise une adresse interne" do
