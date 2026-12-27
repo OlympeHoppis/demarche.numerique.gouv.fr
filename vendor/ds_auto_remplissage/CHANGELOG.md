@@ -1,9 +1,12 @@
 # Changelog
 
-## À venir (lot 3)
+## 0.3.0 (27/12/2026)
 
-- Client de l'annuaire SOAP (`searchUsers`) : UID de l'usager à partir de son courriel. Pas encore appelé par les pages.
-- Bouchon de l'annuaire pour le développement.
+- Remplissage des champs vides à la première ouverture du brouillon, avec le message et la restitution de DN.
+- Client de l'annuaire SOAP (`searchUsers`), vérification du compte, lecture des blocs en parallèle, en 3 secondes au plus.
+- Information en tête du formulaire quand les données n'ont pas pu être reprises.
+- Connexion Keycloak avec courriel vérifié obligatoire (`AUTO_REMPLISSAGE_KEYCLOAK_REQUIRED`).
+- Bouchon de l'annuaire et des données de l'usager, avec les cas d'échec.
 
 ## 0.2.0 (27/12/2026)
 

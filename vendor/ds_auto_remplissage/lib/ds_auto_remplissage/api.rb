@@ -12,6 +12,12 @@ module DsAutoRemplissage
       get("/bloc-donnees")
     end
 
+    # Compte d'un usager dans le service.
+    def account(uid) = get("/#{ERB::Util.url_encode(uid)}")
+
+    # Un bloc, avec les valeurs de cet usager.
+    def data_block(uid, block_id) = get("/#{ERB::Util.url_encode(uid)}/bloc-donnees/#{ERB::Util.url_encode(block_id)}")
+
     def get(path)
       request(path)
     rescue Failure => e

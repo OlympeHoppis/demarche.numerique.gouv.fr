@@ -15,6 +15,8 @@ require "ds_auto_remplissage/annuaire"
 require "ds_auto_remplissage/catalogue"
 require "ds_auto_remplissage/champ_option"
 require "ds_auto_remplissage/editor_params"
+require "ds_auto_remplissage/user_data"
+require "ds_auto_remplissage/autofill"
 require "ds_auto_remplissage/hooks"
 require "ds_auto_remplissage/engine"
 

@@ -2,6 +2,7 @@
 
 require "json"
 require "net/http"
+require "timeout"
 require "uri"
 
 module DsAutoRemplissage
@@ -22,6 +23,18 @@ module DsAutoRemplissage
 
     module_function
 
+    # Échéance commune à tous les appels du bloc. Elle vaut pour le fil en cours : à transmettre à ceux qu'il ouvre.
+    def until(deadline)
+      previous = self.deadline
+      Thread.current[:ds_auto_remplissage_deadline] = deadline
+      yield
+    ensure
+      Thread.current[:ds_auto_remplissage_deadline] = previous
+    end
+
+    def deadline = Thread.current[:ds_auto_remplissage_deadline]
+    def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
     # Renvoie le JSON d'une réponse 200 ; lève Failure sinon.
     def json(uri, request)
       request["Accept"] = "application/json"
@@ -35,11 +48,17 @@ module DsAutoRemplissage
 
     # [statut, corps]. ca_file : fichier d'une autorité de certification interne, à la place de celles du système.
     def call(uri, request, timeout:, ca_file: nil)
+      timeout = [timeout, deadline - now].min if deadline
+      raise Failure, "délai global dépassé avant l'appel à #{uri.host}" unless timeout.positive?
+
       options = { use_ssl: uri.scheme == "https", open_timeout: timeout, read_timeout: timeout, ca_file: }.compact
-      response = Net::HTTP.start(uri.host, uri.port, **options) do |http|
-        # Un second essai automatique doublerait le délai maximal.
-        http.max_retries = 0
-        http.request(request)
+      # Les délais de Net::HTTP valent pour chaque lecture : une réponse au compte-gouttes les dépasserait.
+      response = Timeout.timeout(timeout) do
+        Net::HTTP.start(uri.host, uri.port, **options) do |http|
+          # Un second essai automatique doublerait le délai maximal.
+          http.max_retries = 0
+          http.request(request)
+        end
       end
       [response.code.to_i, response.body.to_s]
     rescue *ERRORS => e

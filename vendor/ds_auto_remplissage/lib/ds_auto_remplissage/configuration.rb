@@ -7,7 +7,7 @@ module DsAutoRemplissage
     DEFAULT_TIMEOUT = 3.0
 
     attr_accessor :enabled, :service_name, :api_url, :api_key, :api_timeout, :wso2_token_url, :wso2_basic_token,
-                  :annuaire_url, :annuaire_namespace, :annuaire_login, :annuaire_password, :annuaire_timeout, :annuaire_ca_file
+                  :annuaire_url, :annuaire_namespace, :annuaire_login, :annuaire_password, :annuaire_timeout, :annuaire_ca_file, :keycloak_required
 
     def initialize(env = ENV)
       @enabled = %w[true 1 enabled oui].include?(env["AUTO_REMPLISSAGE_ENABLED"].to_s.strip.downcase)
@@ -25,6 +25,7 @@ module DsAutoRemplissage
       @annuaire_password = value(env, "ANNUAIRE_PASSWORD")
       @annuaire_timeout = timeout(env, "ANNUAIRE_TIMEOUT")
       @annuaire_ca_file = value(env, "ANNUAIRE_CA_FILE")
+      @keycloak_required = value(env, "KEYCLOAK_REQUIRED") != "false"
     end
 
     private

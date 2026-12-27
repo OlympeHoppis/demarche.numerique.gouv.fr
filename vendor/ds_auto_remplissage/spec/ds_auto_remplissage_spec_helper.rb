@@ -19,6 +19,21 @@ module DsAutoRemplissageSpecHelpers
     stub_request(:get, CATALOGUE_URL).to_return(status:, body: status == 200 ? CATALOGUE.to_json : "")
   end
 
+  API_URL = "https://api.exemple.test/api/public/administres"
+  ANNUAIRE_URL = "https://annuaire.exemple.test/soap"
+
+  # Annuaire, compte et blocs d'un usager. values : { "1" => { "prenom" => "Jean" } }
+  def stub_user_data(values, uid: "jean.dupont", account: { status: 200, body: { touaStatus: "ACCEPTED" }.to_json })
+    data = CGI.escapeHTML("<data><userdata><uid>#{uid}</uid></userdata></data>")
+    status = "<demandeRecue>true</demandeRecue><demandeRealisee>true</demandeRealisee><codeErreur>0</codeErreur>"
+    stub_request(:post, ANNUAIRE_URL).to_return(body: "<e><response>#{status}<xml>#{data}</xml></response></e>")
+    stub_request(:get, "#{API_URL}/#{uid}").to_return(account)
+    values.each do |block_id, names|
+      list = names.map { |name, value| { name:, type: "TEXT", values: [{ order: 2, value: "secours" }, { order: 1, value:, error: true }] } }
+      stub_request(:get, "#{API_URL}/#{uid}/bloc-donnees/#{block_id}").to_return(body: { blockId: block_id, dataList: list }.to_json)
+    end
+  end
+
   def source(block_id, name) = DsAutoRemplissage::Catalogue.value_for(block_id, name)
 end
 

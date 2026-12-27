@@ -10,6 +10,7 @@ module DsAutoRemplissage
       if DsAutoRemplissage.enabled?
         DsAutoRemplissage::Hooks.install_banner!
         DsAutoRemplissage::Hooks.install_editor!
+        DsAutoRemplissage::Hooks.install_user_pages!
       end
     end
 

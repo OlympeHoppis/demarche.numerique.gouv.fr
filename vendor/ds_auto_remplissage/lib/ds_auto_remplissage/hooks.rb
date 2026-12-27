@@ -91,6 +91,37 @@ module DsAutoRemplissage
       end
     end
 
+    # Première ouverture du brouillon, une fois passés tous les contrôles d'accès de DN.
+    module BrouillonPage
+      def brouillon
+        @auto_remplissage_unavailable = DsAutoRemplissage::Autofill.run(dossier, current_user) == :unavailable
+        super
+      end
+    end
+
+    # Composant que DN place toujours en tête du formulaire. Pas de message flash : DN y affiche déjà
+    # « Identité enregistrée », sur fond vert.
+    module FormHeader
+      def render_in(view_context, ...)
+        return super unless view_context.instance_variable_get(:@auto_remplissage_unavailable)
+
+        view_context.safe_join([super, view_context.render(DsAutoRemplissage::UnavailableComponent.new)])
+      end
+    end
+
+    # Page « commencer » : la recherche dans l'annuaire part en tâche de fond.
+    module CommencerPage
+      def commencer
+        super
+        return unless user_signed_in? && response.ok? && @procedure && @revision
+        return unless DsAutoRemplissage::Autofill.ready?(@procedure) && DsAutoRemplissage::Autofill.configured(@revision).any?
+        # Une seule recherche par minute, même si la page est rechargée.
+        return unless Rails.cache.write("ds_auto_remplissage:lookup:#{current_user.id}", true, expires_in: 1.minute, unless_exist: true)
+
+        DsAutoRemplissage::UidLookupJob.perform_later(current_user)
+      end
+    end
+
     class << self
       # Posée même si la gem est coupée : sinon une démarche clonée pendant la coupure garderait l'option,
       # et serait remplie à la remise en marche.
@@ -123,6 +154,15 @@ module DsAutoRemplissage
       def routes_loaded!
         @routes_loaded = true
         install_editor!
+        install_user_pages!
+      end
+
+      def install_user_pages!
+        return unless @routes_loaded
+
+        install("Users::DossiersController", :brouillon, BrouillonPage)
+        install("Dossiers::ErrorsFullMessagesComponent", :render_in, FormHeader)
+        install("Users::CommencerController", :commencer, CommencerPage)
       end
 
       # Tout ou rien : sans l'enregistrement, l'interrupteur affiché ne ferait rien.

@@ -1,0 +1,5 @@
+<%= render Dsfr::AlertComponent.new(state: :info, title: nil, size: :sm, heading_level: :p, extra_class_names: "fr-mb-4w") do |alert| %>
+  <% alert.with_body do %>
+    <p><%= t(".message") %></p>
+  <% end %>
+<% end %>
