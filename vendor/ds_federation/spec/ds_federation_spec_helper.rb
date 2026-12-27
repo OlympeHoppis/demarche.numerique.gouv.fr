@@ -185,6 +185,14 @@ module DsFederationSpecHelpers
     shared
   end
 
+  # Le bouton d'envoi de la messagerie est désactivé tant que le formulaire est vide ; c'est le JS de DN qui
+  # l'active, absent du pilote rack_test.
+  def click_on_send_message
+    button = find_button("Envoyer le message", disabled: :all)
+    button.native.remove_attribute("disabled")
+    button.click
+  end
+
   # Application des événements reçus de B (ce que fait Sidekiq en production).
   def apply_received(shared)
     DsFederation::ApplyJob.perform_now(shared.id)

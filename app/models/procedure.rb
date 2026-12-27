@@ -301,6 +301,7 @@ class Procedure < ApplicationRecord
     'type_de_champs/drop_down_primary_option': true,
     'type_de_champs/formatted': true,
     'type_de_champs/referentiel_ready': true,
+    'type_de_champs/referentiel_entreprise_tags': true,
     'type_de_champs/libelle': true,
     'type_de_champs/number': true,
     'type_de_champs/date': true,
@@ -316,6 +317,7 @@ class Procedure < ApplicationRecord
     'type_de_champs/drop_down_primary_option': true,
     'type_de_champs/formatted': true,
     'type_de_champs/referentiel_ready': true,
+    'type_de_champs/referentiel_entreprise_tags': true,
     'type_de_champs/libelle': true,
     'type_de_champs/number': true,
     'type_de_champs/date': true,
@@ -507,6 +509,12 @@ class Procedure < ApplicationRecord
   # drops out on its own.
   def self.champ_matching_enabled
     where(id: Flipper[:champ_matching].actors_value.filter_map { it[/\AProcedure;(\d+)\z/, 1] })
+  end
+
+  def self.siaf_associations_enabled
+    return all if Flipper[:siaf_associations].boolean_value
+
+    where(id: Flipper[:siaf_associations].actors_value.filter_map { it[/\AProcedure;(\d+)\z/, 1] })
   end
 
   def organisation_name

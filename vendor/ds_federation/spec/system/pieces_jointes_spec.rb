@@ -22,7 +22,7 @@ describe "Pièces jointes d'une démarche partagée" do
     visit messagerie_instructeur_dossier_path(procedure, dossier)
     fill_in "commentaire_body", with: body
     find('input[type="file"][name^="commentaire[piece_jointe]"]').attach_file(attachment)
-    click_on "Envoyer le message"
+    click_on_send_message
   end
 
   context "démarche partagée depuis A" do

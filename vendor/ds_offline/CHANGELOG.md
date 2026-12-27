@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (21/12/2026)
+
+- `env.hors-ligne.example` : les adresses fictives (Weasyprint, SMTP, domaines autorisés) et les réglages de
+  services passent en commentaire, pour ne plus écraser des valeurs qui fonctionnent (aperçu d'attestation cassé).
+
 ## 0.1.1 (21/12/2026)
 
 - Flags `ds_offline_<type>` déclarés dans Flipper au premier usage : en développement, le mode strict de Flipper

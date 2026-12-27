@@ -17,8 +17,8 @@ Elle neutralise ce qui dépend d'Internet et que la configuration de DN ne perme
 Une liste présente mais vide coupe la fonction correspondante (ex. `DS_OFFLINE_TACHES_DESACTIVEES=""`).
 
 Points d'accroche dans DN (tous par `Module#prepend`, voir `lib/ds_offline/hooks.rb`) : `feature_flag` des classes
-`TypesDeChamp::*TypeDeChamp` masquées, `schedulable?` des tâches `Cron::*` listées, `URLValidator.private_ip?`
-(utilisé aussi par `PublicAddressResolver`), `LasuiteGaufreComponent#render?`, et le gabarit
+`TypesDeChamp::*TypeDeChamp` masquées, `schedulable?` des tâches `Cron::*` listées, `URLValidator.private_ip?`,
+`LasuiteGaufreComponent#render?`, et le gabarit
 `layouts/_lasuite_gaufre_button` remplacé (`app/view_overrides`).
 
 ## Installation
@@ -51,3 +51,6 @@ Depuis la racine de DN :
 ```sh
 bundle exec rspec --options vendor/ds_offline/spec/dn.rspec
 ```
+
+`spec/system/navigateur_spec.rb` se joue dans Chromium (Playwright, comme les tests `js: true` de DN) :
+`bun playwright install chromium` une fois.

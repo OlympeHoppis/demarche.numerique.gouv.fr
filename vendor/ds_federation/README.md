@@ -326,7 +326,7 @@ Le processus de test joue l'instance A (`instance-a.test`, partage activé) ; l'
 ce que A envoie à B est intercepté (WebMock) et enregistré, ce que B envoie à A est une vraie requête signée avec la
 clé de B, jouée sur l'API de A. Les tables de la gem sont créées dans la base de test de DN si elles manquent.
 
-Parcours couverts (24 scénarios, 6 fichiers) :
+Parcours couverts (46 scénarios, 10 fichiers) :
 
 - `partage_demarche_spec.rb` : carte et page « Partage », droit de partage dans le manager, brouillon (partage
   activé puis désactivé), publication depuis l'écran de DN avec création de la réplique sur B, refus de B puis
@@ -341,12 +341,26 @@ Parcours couverts (24 scénarios, 6 fichiers) :
   réouverture venues de B, clôture refusée à l'administrateur de la réplique ;
 - `regles_et_gardes_spec.rb` : conflit (l'instance d'origine l'emporte, le message de B est gardé), changement
   d'adresse refusé dans le profil, adresse changée chez le fournisseur de connexion dans les deux sens, API GraphQL
-  (refus sur la réplique, modification envoyée depuis l'origine), types de champ masqués dans l'éditeur.
+  (refus sur la réplique, modification envoyée depuis l'origine), types de champ masqués dans l'éditeur ;
+- `depot_usager_spec.rb` : dépôt par l'usager, sur l'origine et sur la réplique, et réponse dans la messagerie ;
+- `decisions_et_suivi_spec.rb` : acceptation, refus, classement sans suite, annotation privée, demande de correction,
+  archivage et corbeille ; décision de B affichée à l'usager de A sans second e-mail ;
+- `revisions_et_erreurs_spec.rb` : nouvelle version publiée dans les deux sens, événement refusé affiché sur la page
+  « Partage » et suite de la synchronisation suspendue ;
+- `navigateur_spec.rb` : dépôt, décision, pièce jointe d'un message et étiquette joués dans Chromium, JavaScript de DN
+  compris (Playwright, comme les tests `js: true` de DN : `bun playwright install chromium` une fois).
 
 Depuis la racine de Démarches Numériques (même préparation que ses tests système : base de test, `bun install`, assets) :
 
 ```bash
 bundle exec rspec --options vendor/ds_federation/spec/dn.rspec
+```
+
+Les mêmes tests avec les trois gems actives ensemble (`ds_offline` et `ds_keycloak` en plus), comme sur l'instance A :
+
+```bash
+DS_OFFLINE_ENABLED=true KEYCLOAK_ISSUER=https://sso.test/realms/dn KEYCLOAK_CLIENT_ID=demarches KEYCLOAK_CLIENT_SECRET=secret \
+  bundle exec rspec --options vendor/ds_federation/spec/dn.rspec
 ```
 
 Un seul fichier : `bundle exec rspec --options vendor/ds_federation/spec/dn.rspec vendor/ds_federation/spec/system/partage_demarche_spec.rb`.
