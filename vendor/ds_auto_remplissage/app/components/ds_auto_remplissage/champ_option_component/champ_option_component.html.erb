@@ -20,9 +20,9 @@
     <%= form.label :auto_remplissage_source, t(".source_label"), for: field_id(:source) %>
 
     <% if configurable? && catalogue_available? %>
-      <%= form.select :auto_remplissage_source, select_options, { prompt: (t(".source_prompt") if chosen_value.nil?) }, { id: field_id(:source), class: "fr-select", "aria-describedby": (field_id(:missing) if chosen_data_missing?) } %>
+      <%= select_tag form.field_name(:auto_remplissage_source), select_options, prompt: (t(".source_prompt") if chosen_value.nil?), id: field_id(:source), class: "fr-select", "aria-describedby": (field_id(:missing) if chosen_data_missing?) %>
     <% else %>
-      <%= form.select :auto_remplissage_source, [chosen_value ? type_de_champ.libelle : t(".source_none")], {}, { id: field_id(:source), class: "fr-select", disabled: true } %>
+      <%= select_tag form.field_name(:auto_remplissage_source), options_for_select([chosen_value ? type_de_champ.libelle : t(".source_none")]), id: field_id(:source), class: "fr-select", disabled: true %>
     <% end %>
 
     <% if configurable? && !catalogue_available? %>
