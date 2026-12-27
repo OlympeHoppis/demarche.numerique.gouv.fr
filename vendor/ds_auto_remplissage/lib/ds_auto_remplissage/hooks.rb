@@ -22,6 +22,75 @@ module DsAutoRemplissage
       end
     end
 
+    # Bloc de la gem sous le choix du type, dans la carte du champ et dans le même formulaire.
+    module TypeSelector
+      def render_in(view_context, ...)
+        view_context.safe_join([super, view_context.render(DsAutoRemplissage::ChampOptionComponent.new(type_de_champ: @type_de_champ, form: @form))])
+      end
+    end
+
+    # Enregistrement d'un champ depuis l'éditeur.
+    module TypesDeChampController
+      # Une donnée choisie ou libérée, ou une liste redemandée, change la carte des autres champs, y compris
+      # au-dessus de celui-ci.
+      def update
+        before = DsAutoRemplissage::ChampOption.choices(draft)
+        super
+        return if @morphed.nil?
+        return if !@auto_remplissage_retry && before == DsAutoRemplissage::ChampOption.choices(draft)
+
+        refreshed = @morphed.map { |component| component.type_de_champ.stable_id }
+        others = draft.type_de_champs.filter { |tdc| DsAutoRemplissage::ChampOption.supported?(tdc) && tdc.auto_remplissage_enabled? && refreshed.exclude?(tdc.stable_id) }
+        @morphed = champ_components_from(others) + @morphed
+      end
+
+      private
+
+      def type_de_champ_update_params(type_de_champ)
+        submitted = params.required(:type_de_champ).permit(:auto_remplissage_enabled, :auto_remplissage_source, :auto_remplissage_retry)
+        @auto_remplissage_retry = submitted[:auto_remplissage_retry].present?
+        DsAutoRemplissage::Catalogue.refresh! if @auto_remplissage_retry
+
+        editor_params = DsAutoRemplissage::EditorParams.new(type_de_champ:, procedure: @procedure, permitted: super, submitted:)
+        editor_params.to_params.tap { flash.alert = editor_params.error if editor_params.error }
+      end
+    end
+
+    # Réglage gardé dans options (jsonb). DN n'y conserve, à la publication, que les clés déclarées par option_keys.
+    module TextOptionKeys
+      def option_keys = super | DsAutoRemplissage::ChampOption::KEYS
+    end
+
+    module TextOptions
+      def auto_remplissage_enabled? = ActiveModel::Type::Boolean.new.cast(auto_remplissage_enabled) || false
+
+      # Le titre et la description viennent de la donnée choisie.
+      def libelle_configurable? = super && !auto_remplissage_locked?
+      def description_configurable? = super && !auto_remplissage_locked?
+
+      # Une seule modification à publier, plutôt qu'une par clé.
+      def revision_diff_options
+        super.except(*DsAutoRemplissage::ChampOption::KEYS).merge(auto_remplissage: DsAutoRemplissage::ChampOption.value_of(self))
+      end
+
+      private
+
+      def auto_remplissage_locked? = DsAutoRemplissage.enabled? && auto_remplissage_enabled?
+    end
+
+    # Modifications à publier : DN ignore les attributs qu'il ne connaît pas, la gem décrit donc le sien.
+    module RevisionChanges
+      def render_in(view_context, ...)
+        changes, others = @tdc_changes.partition { |change| change.op == :update && change.attribute == :auto_remplissage }
+        return super if changes.empty?
+
+        @tdc_changes = others
+        # Sans autre modification, DN écrirait « Aucun changement ».
+        rest = super if others.any? || @ineligibilite_rules_changes.present? || @previous_revision.procedure.routing_enabled?
+        view_context.safe_join([rest, view_context.render(DsAutoRemplissage::RevisionChangesComponent.new(changes:))].compact)
+      end
+    end
+
     class << self
       # Posée même si la gem est coupée : sinon une démarche clonée pendant la coupure garderait l'option,
       # et serait remplie à la remise en marche.
@@ -33,20 +102,46 @@ module DsAutoRemplissage
       end
 
       def install_banner!
-        klass = BANNER_HOST.safe_constantize
-        return warn_missing("#{BANNER_HOST}#render_in") unless klass&.method_defined?(:render_in)
+        install(BANNER_HOST, :render_in, Banner)
+      end
 
-        prepend_once(klass, Banner)
+      # Posée même si la gem est coupée : sinon une publication pendant la coupure effacerait les réglages des champs.
+      def install_options!
+        %w[TypesDeChamp::TextTypeDeChamp TypesDeChamp::TextareaTypeDeChamp].each do |name|
+          klass = name.safe_constantize
+          next warn_missing("#{name}.option_keys") unless klass.respond_to?(:option_keys) && klass.method_defined?(:revision_diff_options)
+
+          klass.store_accessor(:options, *ChampOption::KEYS)
+          prepend_once(klass.singleton_class, TextOptionKeys)
+          prepend_once(klass, TextOptions)
+        end
+        install("Procedure::RevisionChangesComponent", :render_in, RevisionChanges)
+      end
+
+      # Tout ou rien : sans l'enregistrement, l'interrupteur affiché ne ferait rien.
+      def install_editor!
+        install("Administrateurs::TypesDeChampController", :type_de_champ_update_params, TypesDeChampController) &&
+          install("TypesDeChampEditor::TypeDeChampSelectorComponent", :render_in, TypeSelector)
       end
 
       private
 
+      def install(name, method, mod)
+        klass = name.safe_constantize
+        return warn_missing("#{name}##{method}") unless klass && (klass.method_defined?(method) || klass.private_method_defined?(method))
+
+        prepend_once(klass, mod)
+        true
+      end
+
+      # La classe seule compte, pas ses parents : Texte long hérite de Texte court.
       def prepend_once(target, mod)
-        target.prepend(mod) unless target.ancestors.include?(mod)
+        target.prepend(mod) unless target.ancestors.take_while { |ancestor| ancestor != target }.include?(mod)
       end
 
       def warn_missing(what)
         Rails.logger.warn("[ds_auto_remplissage] accroche non posée, #{what} absent de cette version de DN")
+        nil
       end
     end
   end

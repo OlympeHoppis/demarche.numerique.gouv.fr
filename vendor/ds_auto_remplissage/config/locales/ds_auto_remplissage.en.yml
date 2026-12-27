@@ -1,0 +1,5 @@
+en:
+  ds_auto_remplissage:
+    editor:
+      already_used: "This data is already used by another field of the procedure. The previous choice is kept."
+      unavailable: "This data is not available at the moment. The previous choice is kept."

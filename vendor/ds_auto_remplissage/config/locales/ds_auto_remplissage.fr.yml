@@ -1,0 +1,5 @@
+fr:
+  ds_auto_remplissage:
+    editor:
+      already_used: "Cette donnée est déjà utilisée par un autre champ de la démarche. Le choix précédent est conservé."
+      unavailable: "Cette donnée n’est pas disponible pour le moment. Le choix précédent est conservé."

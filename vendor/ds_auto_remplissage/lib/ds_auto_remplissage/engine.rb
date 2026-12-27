@@ -6,7 +6,11 @@ module DsAutoRemplissage
     # et de nouveau à chaque rechargement en développement.
     config.to_prepare do
       DsAutoRemplissage::Hooks.install_clone!
-      DsAutoRemplissage::Hooks.install_banner! if DsAutoRemplissage.enabled?
+      DsAutoRemplissage::Hooks.install_options!
+      if DsAutoRemplissage.enabled?
+        DsAutoRemplissage::Hooks.install_banner!
+        DsAutoRemplissage::Hooks.install_editor!
+      end
     end
 
     config.after_initialize do

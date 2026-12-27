@@ -3,8 +3,8 @@
 Remplit des champs du formulaire usager avec les données que l'administration connaît déjà, sans modifier le code de
 Démarches Numériques (DN) : la gem s'installe par une ligne du `Gemfile` et se règle par variables d'environnement.
 
-**État : premier lot.** La gem sait activer une démarche et prévenir ses administrateurs. Le choix de la donnée dans
-l'éditeur, les appels à l'annuaire et à l'API, et le remplissage des champs restent à faire.
+**État : lots 1 et 2.** Activation par démarche et choix de la donnée dans l'éditeur. L'appel à l'annuaire et le
+remplissage des champs chez l'usager restent à faire.
 
 ## Activer une démarche
 
@@ -24,6 +24,26 @@ l'option et que la démarche n'est pas activée. Jamais sans `AUTO_REMPLISSAGE_A
 Un champ « utilise l'option » s'il est de type Texte court ou Texte long, et si ses `options` contiennent
 `auto_remplissage_block_id` et `auto_remplissage_name` (voir `ConfiguredChamps`).
 
+## Éditeur de champs
+
+Sous le choix du type, l'interrupteur « Auto-remplissage par … » s'affiche sur les champs Texte court et Texte long du
+formulaire usager, hors blocs répétables, si la démarche est activée.
+
+- La liste vient du serveur, groupée par bloc, réduite aux données de type `TEXT`. Elle est gardée 5 minutes en cache,
+  une panne 30 secondes ; « Réessayer » la redemande aussitôt.
+- Le titre devient le libellé de la donnée et se verrouille, la description est vidée. Une donnée ne sert qu'à un champ.
+- Désactiver l'option vide le titre et la description ; sans donnée choisie, ceux de l'administrateur sont gardés.
+- Démarche désactivée par le super-admin : l'option peut être retirée d'un champ, pas ajoutée ni modifiée.
+
+## Essayer en développement
+
+```sh
+bundle exec puma -p 4010 vendor/ds_auto_remplissage/bouchon/config.ru
+```
+
+Dans le `.env` : `AUTO_REMPLISSAGE_ENABLED='true'` et `AUTO_REMPLISSAGE_API_URL='http://localhost:4010'`. Arrêter le
+bouchon permet de voir l'écran de panne.
+
 ## Réglages
 
 Voir `env.example`.
@@ -37,6 +57,10 @@ journalisé au démarrage.
 | --- | --- |
 | `Procedure#clone` | Retire l'option du clone (même quand la gem est coupée) |
 | `Procedure::APIEntrepriseTokenExpirationAlertComponent#render_in` | Ajoute le bandeau en haut de la page de gestion |
+| `TypesDeChampEditor::TypeDeChampSelectorComponent#render_in` | Affiche l'option sous le choix du type |
+| `Administrateurs::TypesDeChampController` (`update`, `type_de_champ_update_params`) | Enregistre l'option |
+| `TypesDeChamp::TextTypeDeChamp`, `TextareaTypeDeChamp` | Clés dans `options`, titre et description verrouillés (clés gardées même quand la gem est coupée) |
+| `Procedure::RevisionChangesComponent#render_in` | Annonce le changement avant publication |
 
 ## Tests
 

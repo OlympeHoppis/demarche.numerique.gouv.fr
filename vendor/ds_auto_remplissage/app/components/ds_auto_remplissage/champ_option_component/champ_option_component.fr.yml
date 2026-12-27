@@ -1,0 +1,14 @@
+---
+fr:
+  switch_label: "Auto-remplissage par %{service}"
+  hint: "Le champ sera rempli avec une donnée de l’usager issue de %{service}. L’usager pourra modifier la valeur."
+  hint_inactive: "L’auto-remplissage n’est pas actif pour cette démarche. Vous pouvez retirer l’option de ce champ, mais pas changer la donnée."
+  hint_other_instance: "Option non disponible sur cette instance : aucun champ n’y est rempli automatiquement."
+  source_label: "Libellé du champ : donnée à reprendre"
+  source_prompt: "Sélectionner une donnée"
+  source_none: "Aucune donnée choisie"
+  used: "%{label} (déjà utilisée)"
+  unavailable: "%{service} ne répond pas : la liste des données est indisponible. Un choix déjà enregistré est conservé."
+  retry: "Réessayer"
+  missing: "Cette donnée n’existe plus dans %{service} : le champ n’est plus rempli. Choisissez une autre donnée ou retirez l’option."
+  indication: "Complété automatiquement par le service %{service}. La description n’est pas modifiable et n’est pas affichée à l’usager."

@@ -2,11 +2,18 @@
 
 require "active_support"
 require "active_support/core_ext/object/blank"
+require "active_support/core_ext/numeric/time"
 
 require "ds_auto_remplissage/version"
 require "ds_auto_remplissage/configuration"
 require "ds_auto_remplissage/activation"
 require "ds_auto_remplissage/configured_champs"
+require "ds_auto_remplissage/http"
+require "ds_auto_remplissage/wso2"
+require "ds_auto_remplissage/api"
+require "ds_auto_remplissage/catalogue"
+require "ds_auto_remplissage/champ_option"
+require "ds_auto_remplissage/editor_params"
 require "ds_auto_remplissage/hooks"
 require "ds_auto_remplissage/engine"
 
