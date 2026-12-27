@@ -70,14 +70,21 @@ describe Users::DossiersController, type: :controller do
     expect(response.body).not_to include(banner)
   end
 
-  it "n'alerte pas Sentry quand l'usager n'a pas de compte ou n'a pas accepté les conditions" do
+  it "propose de créer un compte s'il n'existe pas ou si les conditions ne sont pas acceptées, sans alerter Sentry" do
     expect(Sentry).not_to receive(:capture_message)
     [{ status: 404 }, { status: 200, body: { touaStatus: "PENDING" }.to_json }].each do |account|
       stub_user_data({}, account:)
       other = create(:dossier, :with_individual, procedure:, user:)
       get(:brouillon, params: { id: other.id })
-      expect(response.body).to include(banner)
+      expect(response).to redirect_to("/dossiers/#{other.id}/auto-remplissage")
     end
+  end
+
+  it "affiche une information, sans page « pas de compte », pour un usager absent de l'annuaire" do
+    stub_request(:post, DsAutoRemplissageSpecHelpers::ANNUAIRE_URL).to_return(status: 404)
+
+    open_brouillon
+    expect(response.body).to include(banner)
   end
 
   # Sans requête simulée, le moindre appel ferait échouer WebMock : le bandeau s'afficherait.

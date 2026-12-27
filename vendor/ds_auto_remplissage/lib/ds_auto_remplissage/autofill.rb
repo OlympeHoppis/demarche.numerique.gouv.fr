@@ -8,20 +8,49 @@ module DsAutoRemplissage
     BUDGET = 3.0
     # Marque rangée dans champs.data : une seule tentative par dossier, sans migration.
     MARK = "auto_remplissage"
+    DONE = "done"
+    # L'usager doit encore choisir, sur la page « pas de compte ».
+    NO_ACCOUNT = "no_account"
 
     module_function
 
-    # nil si le dossier n'est pas concerné, sinon :done ou :unavailable.
+    # nil si le dossier n'est pas concerné ou a déjà eu son essai, sinon :done, :no_account ou :unavailable.
     def run(dossier, user)
       return unless concerned?(dossier, user)
+      return (:no_account if state(dossier) == NO_ACCOUNT) if state(dossier)
 
       type_de_champs = empty_type_de_champs(dossier)
-      return if type_de_champs.empty? || attempted?(dossier)
+      return if type_de_champs.empty?
 
       # Avant les appels : une page rechargée pendant l'attente ne les relance pas.
-      mark!(dossier, type_de_champs)
+      mark!(dossier, type_de_champs, DONE)
+      attempt(dossier, user, type_de_champs).tap { |result| mark!(dossier, type_de_champs, NO_ACCOUNT) if result == :no_account }
+    end
+
+    # Second et dernier essai, demandé par l'usager. Toujours pas de compte : le formulaire s'ouvre vide.
+    def retry(dossier, user)
+      type_de_champs = empty_type_de_champs(dossier)
+      skip(dossier)
+      return :done if type_de_champs.empty?
+
+      attempt(dossier, user, type_de_champs) == :done ? :done : :unavailable
+    end
+
+    def skip(dossier)
+      marked = dossier.champ_data.filter { |champ| mark_of(champ) }.to_set(&:stable_id)
+      mark!(dossier, dossier.revision.public_root_type_de_champs.filter { |tdc| marked.include?(tdc.stable_id) }, DONE)
+    end
+
+    def waiting_for_account?(dossier, user)
+      concerned?(dossier, user) && state(dossier) == NO_ACCOUNT
+    end
+
+    # Champ rempli par la gem, et non par un référentiel ou un lien de préremplissage.
+    def filled?(champ) = champ.prefilled? && mark_of(champ).present?
+
+    def attempt(dossier, user, type_de_champs)
       data = fetch(user, type_de_champs)
-      return :unavailable if data.nil?
+      return data if data.is_a?(Symbol)
 
       fill!(dossier, type_de_champs, data)
       :done
@@ -46,31 +75,35 @@ module DsAutoRemplissage
       configured(dossier.revision).reject { |tdc| answered.include?(tdc.stable_id) }
     end
 
-    def attempted?(dossier)
-      dossier.champ_data.any? { |champ| champ.read_attribute(:data).then { it.is_a?(Hash) && it.key?(MARK) } }
-    end
+    # Tous les champs portent la même marque : une seule réponse par dossier.
+    def state(dossier) = dossier.champ_data.lazy.filter_map { |champ| mark_of(champ) }.first
 
-    def mark!(dossier, type_de_champs)
+    def mark_of(champ) = champ.read_attribute(:data).then { it[MARK] if it.is_a?(Hash) }
+
+    def mark!(dossier, type_de_champs, mark)
       dossier.transaction do
         type_de_champs.each do |type_de_champ|
+          # Sans changer l'auteur de la dernière modification du champ.
           champ = dossier.champ_for_update(type_de_champ, updated_by: nil)
-          champ.update!(data: (champ.data || {}).merge(MARK => true))
+          champ.restore_attributes(["updated_by"])
+          champ.update!(data: (champ.data || {}).merge(MARK => mark))
         end
       end
     end
 
+    # Les données, ou la raison de leur absence.
     def fetch(user, type_de_champs)
       block_ids = type_de_champs.map { |tdc| tdc.options[ConfiguredChamps::BLOCK_ID] }.uniq
       Http.until(Http.now + BUDGET) { UserData.fetch(user, block_ids) }
     rescue NotConcerned => e
       Rails.logger.info("[ds_auto_remplissage] dossier non rempli : #{e.message}")
-      nil
+      e.is_a?(NoAccount) ? :no_account : :unavailable
     rescue StandardError => e
       # Quoi qu'il arrive, l'usager accède à son formulaire. Le message d'une erreur imprévue peut citer une donnée.
       error = e.is_a?(Failure) ? e.message : e.class.name
       Rails.logger.warn("[ds_auto_remplissage] données de l'usager indisponibles : #{error}")
       Sentry.capture_message("Auto-remplissage : données de l'usager indisponibles", extra: { error:, status: e.try(:status) })
-      nil
+      :unavailable
     end
 
     def fill!(dossier, type_de_champs, data)

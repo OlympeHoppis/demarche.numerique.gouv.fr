@@ -3,9 +3,8 @@
 Remplit des champs du formulaire usager avec les données que l'administration connaît déjà, sans modifier le code de
 Démarches Numériques (DN) : la gem s'installe par une ligne du `Gemfile` et se règle par variables d'environnement.
 
-**État : lots 1 à 3.** Activation par démarche, choix de la donnée dans l'éditeur, remplissage du brouillon de
-l'usager. Restent (lot 4) : la page « pas de compte », les textes affichés à l'instructeur et le contrôle d'un dossier
-copié entre instances.
+**État : lots 1 à 4.** Activation par démarche, choix de la donnée dans l'éditeur, remplissage du brouillon de
+l'usager, page « pas de compte » et indication de l'instructeur.
 
 ## Activer une démarche
 
@@ -44,8 +43,11 @@ parallèle. Le tout dispose de 3 secondes ; la première étape qui échoue arr�
 - Seuls les champs vides sont remplis. Le message et le bouton « Remplir à nouveau automatiquement » sont ceux de DN.
 - Une seule tentative par dossier, marquée dans `champs.data`. Un brouillon commencé avant l'activation est rempli à sa
   prochaine ouverture.
-- Échec, usager absent de l'annuaire, sans compte ou sans conditions acceptées : formulaire vide et information en tête
-  de page. Seules les pannes vont dans Sentry, sans donnée personnelle.
+- Échec, ou usager absent de l'annuaire : formulaire vide et information en tête de page. Seules les pannes vont dans
+  Sentry, sans donnée personnelle.
+- Pas de compte, ou conditions non acceptées : une page invite à créer le compte (`AUTO_REMPLISSAGE_IHM_URL`). Elle
+  revient tant que l'usager n'a pas choisi. « Continuer » relance la recherche une dernière fois ; « Continuer sans
+  auto-remplissage » ouvre le formulaire vide.
 - Aucun appel pour un invité, un dossier pour un tiers, une démarche désactivée, ou sans `AUTO_REMPLISSAGE_API_URL`
   (instance B) ou `AUTO_REMPLISSAGE_ANNUAIRE_URL`.
 - L'usager doit s'être connecté avec Keycloak, et `KEYCLOAK_REQUIRE_VERIFIED_EMAIL` doit rester actif : un courriel non
@@ -70,6 +72,12 @@ AUTO_REMPLISSAGE_KEYCLOAK_REQUIRED='false'
 Le début du courriel de l'usager choisit le cas : `inconnu`, `sanscompte`, `cgu`, `panne`, `lent` ; tout autre courriel
 est rempli avec les données de Jean Dupont. Arrêter le bouchon permet de voir l'écran de panne de l'éditeur.
 
+## Démarches partagées (ds_federation)
+
+- Un dossier saisi sur B arrive sur A sans marque « prérempli » (test dans `ds_federation/spec/system`).
+- Limite connue : `ds_federation` ne copie pas `prefilled_original_value`. Quand un dossier rempli sur A revient de B,
+  l'indication de l'instructeur et le bouton de restitution disparaissent. La valeur, elle, est conservée.
+
 ## Réglages
 
 Voir `env.example`.
@@ -90,6 +98,9 @@ journalisé au démarrage.
 | `Users::DossiersController#brouillon` | Remplit les champs vides à la première ouverture |
 | `Users::CommencerController#commencer` | Cherche l'UID en tâche de fond |
 | `Dossiers::ErrorsFullMessagesComponent#render_in` | Affiche l'information d'échec en tête du formulaire |
+| `Dossiers::ChampPrefilledBadgeComponent#render_in` | Nomme le service, au lieu du « référentiel », pour l'instructeur |
+
+La page « pas de compte » a ses propres routes, sous `/dossiers/<numéro>/auto-remplissage`.
 
 ## Tests
 

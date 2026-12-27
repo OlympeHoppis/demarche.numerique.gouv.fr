@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (27/12/2026)
+
+- Page « pas de compte » : création du compte, « Continuer » ou « Continuer sans auto-remplissage ».
+- Indication de l'instructeur au nom du service, pour les seuls champs remplis par la gem.
+- Adresse de création du compte réglable (`AUTO_REMPLISSAGE_IHM_URL`).
+
 ## 0.3.0 (27/12/2026)
 
 - Remplissage des champs vides à la première ouverture du brouillon, avec le message et la restitution de DN.

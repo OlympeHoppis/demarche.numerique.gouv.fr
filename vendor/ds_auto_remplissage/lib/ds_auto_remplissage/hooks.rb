@@ -93,8 +93,17 @@ module DsAutoRemplissage
 
     # Première ouverture du brouillon, une fois passés tous les contrôles d'accès de DN.
     module BrouillonPage
+      FLASH_KEY = :auto_remplissage_unavailable
+
       def brouillon
-        @auto_remplissage_unavailable = DsAutoRemplissage::Autofill.run(dossier, current_user) == :unavailable
+        result = DsAutoRemplissage::Autofill.run(dossier, current_user)
+        if result == :no_account
+          # Garde « Identité enregistrée » pour la page suivante.
+          flash.keep
+          return redirect_to(ds_auto_remplissage_account_path(dossier))
+        end
+
+        @auto_remplissage_unavailable = result == :unavailable || flash[FLASH_KEY].present?
         super
       end
     end
@@ -106,6 +115,15 @@ module DsAutoRemplissage
         return super unless view_context.instance_variable_get(:@auto_remplissage_unavailable)
 
         view_context.safe_join([super, view_context.render(DsAutoRemplissage::UnavailableComponent.new)])
+      end
+    end
+
+    # Champ rempli par la gem, vu par un instructeur : mêmes conditions d'affichage que DN, textes de la gem.
+    module PrefilledBadge
+      def render_in(view_context, ...)
+        return super unless render? && DsAutoRemplissage::Autofill.filled?(@champ)
+
+        view_context.render(DsAutoRemplissage::PrefilledBadgeComponent.new(champ: @champ))
       end
     end
 
@@ -162,6 +180,7 @@ module DsAutoRemplissage
 
         install("Users::DossiersController", :brouillon, BrouillonPage)
         install("Dossiers::ErrorsFullMessagesComponent", :render_in, FormHeader)
+        install("Dossiers::ChampPrefilledBadgeComponent", :render_in, PrefilledBadge)
         install("Users::CommencerController", :commencer, CommencerPage)
       end
 

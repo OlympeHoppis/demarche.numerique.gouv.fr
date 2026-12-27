@@ -5,9 +5,10 @@ module DsAutoRemplissage
   class Configuration
     DEFAULT_SERVICE_NAME = "serviceAdministratif"
     DEFAULT_TIMEOUT = 3.0
+    DEFAULT_IHM_URL = "https://service-administratif.gouv.fr"
 
     attr_accessor :enabled, :service_name, :api_url, :api_key, :api_timeout, :wso2_token_url, :wso2_basic_token,
-                  :annuaire_url, :annuaire_namespace, :annuaire_login, :annuaire_password, :annuaire_timeout, :annuaire_ca_file, :keycloak_required
+                  :annuaire_url, :annuaire_namespace, :annuaire_login, :annuaire_password, :annuaire_timeout, :annuaire_ca_file, :keycloak_required, :ihm_url
 
     def initialize(env = ENV)
       @enabled = %w[true 1 enabled oui].include?(env["AUTO_REMPLISSAGE_ENABLED"].to_s.strip.downcase)
@@ -25,6 +26,7 @@ module DsAutoRemplissage
       @annuaire_password = value(env, "ANNUAIRE_PASSWORD")
       @annuaire_timeout = timeout(env, "ANNUAIRE_TIMEOUT")
       @annuaire_ca_file = value(env, "ANNUAIRE_CA_FILE")
+      @ihm_url = value(env, "IHM_URL") || DEFAULT_IHM_URL
       @keycloak_required = value(env, "KEYCLOAK_REQUIRED") != "false"
     end
 

@@ -5,6 +5,8 @@ require "digest"
 module DsAutoRemplissage
   # Cas prévus, sans panne : usager sans courriel Keycloak, absent de l'annuaire ou sans compte dans le service.
   class NotConcerned < Failure; end
+  # Compte à créer, ou conditions d'utilisation à accepter : l'usager peut y remédier.
+  class NoAccount < NotConcerned; end
 
   # Données d'un usager dans le service : courriel, puis UID, puis compte, puis blocs de données.
   # La première étape qui échoue arrête tout (Failure). Aucun message ne contient de donnée personnelle.
@@ -45,11 +47,11 @@ module DsAutoRemplissage
     def check_account!(uid)
       account = in_threads([uid]) { Api.account(it) }.first
       status = account["touaStatus"] if account.is_a?(Hash)
-      raise NotConcerned, "conditions d'utilisation du service non acceptées" unless status == ACCOUNT_READY
+      raise NoAccount, "conditions d'utilisation du service non acceptées" unless status == ACCOUNT_READY
     rescue Failure => e
       raise e unless e.status == 404
 
-      raise NotConcerned, "pas de compte dans le service"
+      raise NoAccount, "pas de compte dans le service"
     end
 
     # Plusieurs valeurs pour une donnée : la première, par « order » croissant.
