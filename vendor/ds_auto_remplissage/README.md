@@ -3,8 +3,8 @@
 Remplit des champs du formulaire usager avec les données que l'administration connaît déjà, sans modifier le code de
 Démarches Numériques (DN) : la gem s'installe par une ligne du `Gemfile` et se règle par variables d'environnement.
 
-**État : lots 1 et 2.** Activation par démarche et choix de la donnée dans l'éditeur. L'appel à l'annuaire et le
-remplissage des champs chez l'usager restent à faire.
+**État : lots 1 et 2.** Activation par démarche et choix de la donnée dans l'éditeur. Lot 3 commencé :
+le client de l'annuaire est prêt, mais aucune page ne l'appelle encore. Le remplissage des champs chez l'usager reste à faire.
 
 ## Activer une démarche
 
@@ -41,7 +41,8 @@ formulaire usager, hors blocs répétables, si la démarche est activée.
 bundle exec puma -C - -p 4010 vendor/ds_auto_remplissage/bouchon/config.ru
 ```
 
-Dans le `.env` : `AUTO_REMPLISSAGE_ENABLED='true'` et `AUTO_REMPLISSAGE_API_URL='http://localhost:4010'`. Arrêter le
+Dans le `.env` : `AUTO_REMPLISSAGE_ENABLED='true'` et `AUTO_REMPLISSAGE_API_URL='http://localhost:4010'`. Pour l'annuaire :
+`AUTO_REMPLISSAGE_ANNUAIRE_URL='http://localhost:4010/annuaire'`. Arrêter le
 bouchon permet de voir l'écran de panne.
 
 ## Réglages

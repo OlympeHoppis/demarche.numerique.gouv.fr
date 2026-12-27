@@ -1,5 +1,10 @@
 # Changelog
 
+## À venir (lot 3)
+
+- Client de l'annuaire SOAP (`searchUsers`) : UID de l'usager à partir de son courriel. Pas encore appelé par les pages.
+- Bouchon de l'annuaire pour le développement.
+
 ## 0.2.0 (27/12/2026)
 
 - Éditeur : interrupteur « Auto-remplissage » sur les champs Texte court et Texte long du formulaire usager, choix de
