@@ -38,7 +38,7 @@ formulaire usager, hors blocs répétables, si la démarche est activée.
 ## Essayer en développement
 
 ```sh
-bundle exec puma -p 4010 vendor/ds_auto_remplissage/bouchon/config.ru
+bundle exec puma -C - -p 4010 vendor/ds_auto_remplissage/bouchon/config.ru
 ```
 
 Dans le `.env` : `AUTO_REMPLISSAGE_ENABLED='true'` et `AUTO_REMPLISSAGE_API_URL='http://localhost:4010'`. Arrêter le

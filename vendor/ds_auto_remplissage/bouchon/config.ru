@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Bouchon du service, pour le développement seulement (données inventées) :
-#   bundle exec puma -p 4010 vendor/ds_auto_remplissage/bouchon/config.ru
+#   bundle exec puma -C - -p 4010 vendor/ds_auto_remplissage/bouchon/config.ru
 require "json"
 
 BLOCS = [
