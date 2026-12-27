@@ -45,3 +45,11 @@ Depuis la racine de DN :
 ```sh
 bundle exec rspec --options vendor/ds_auto_remplissage/spec/dn.rspec
 ```
+
+Les autres gems locales y sont coupées, quel que soit le `.env`. Pour vérifier la cohabitation avec `ds_federation`,
+lancer ses propres tests avec cette gem active :
+
+```sh
+AUTO_REMPLISSAGE_ENABLED=true AUTO_REMPLISSAGE_API_URL=https://api.exemple.test \
+  bundle exec rspec --options vendor/ds_federation/spec/dn.rspec
+```
