@@ -118,8 +118,17 @@ module DsAutoRemplissage
         install("Procedure::RevisionChangesComponent", :render_in, RevisionChanges)
       end
 
+      # Un contrôleur de DN ne se charge qu'une fois les routes chargées : Devise y définit current_user, dont
+      # ApplicationController a besoin. Le charger avant (to_prepare au démarrage) empêche DN de démarrer.
+      def routes_loaded!
+        @routes_loaded = true
+        install_editor!
+      end
+
       # Tout ou rien : sans l'enregistrement, l'interrupteur affiché ne ferait rien.
       def install_editor!
+        return unless @routes_loaded
+
         install("Administrateurs::TypesDeChampController", :type_de_champ_update_params, TypesDeChampController) &&
           install("TypesDeChampEditor::TypeDeChampSelectorComponent", :render_in, TypeSelector)
       end

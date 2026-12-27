@@ -13,6 +13,10 @@ module DsAutoRemplissage
       end
     end
 
+    config.after_routes_loaded do
+      DsAutoRemplissage::Hooks.routes_loaded! if DsAutoRemplissage.enabled?
+    end
+
     config.after_initialize do
       DsAutoRemplissage::Activation.declare! if DsAutoRemplissage.enabled?
     end
