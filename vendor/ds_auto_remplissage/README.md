@@ -75,8 +75,8 @@ est rempli avec les données de Jean Dupont. Arrêter le bouchon permet de voir 
 ## Démarches partagées (ds_federation)
 
 - Un dossier saisi sur B arrive sur A sans marque « prérempli » (test dans `ds_federation/spec/system`).
-- Limite connue : `ds_federation` ne copie pas `prefilled_original_value`. Quand un dossier rempli sur A revient de B,
-  l'indication de l'instructeur et le bouton de restitution disparaissent. La valeur, elle, est conservée.
+- Un dossier rempli sur A garde sa valeur d'origine quand il revient de B, avec `ds_federation` 0.16.1 ou plus. B ne la
+  reçoit jamais.
 
 ## Réglages
 

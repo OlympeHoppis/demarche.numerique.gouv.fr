@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.16.1 (champs préremplis)
+
+Aucune migration. Protocole 1.5 inchangé : A et B peuvent être mis à jour séparément.
+
+- Un dossier prérempli sur une instance (référentiel, `ds_auto_remplissage`) y garde la valeur d'origine de ses champs
+  quand il revient de l'autre instance. Avant, elle était effacée : l'indication de l'instructeur et le bouton « Remplir
+  à nouveau automatiquement » disparaissaient. Cette valeur n'est toujours pas envoyée à l'autre instance.
+- Les dossiers déjà revenus de l'autre instance ne sont pas réparés : leur valeur d'origine est perdue.
+
 ## 0.16.0 (service et autres paramètres de la démarche)
 
 Aucune migration. Protocole 1.5 inchangé (B ignore les attributs qu'il ne connaît pas : A et B peuvent être mis
