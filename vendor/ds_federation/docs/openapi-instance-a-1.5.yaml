@@ -71,7 +71,7 @@ info:
     Les images (`snapshot`) sont complètes : appliquer deux fois le même événement donne le même résultat.
   license:
     name: AGPL-3.0-or-later
-  x-gem-version: 0.15.0
+  x-gem-version: 0.17.0
 servers:
 - url: "{passerelle}/federation/1.0"
   description: Passerelle WSO2 de l'instance A
@@ -725,6 +725,11 @@ components:
                     - 'null'
                   mandatory:
                     type: boolean
+                  nature:
+                    type:
+                    - string
+                    - 'null'
+                    description: Nature d'une pièce jointe (titre_identite, rib…), depuis la gem 0.17.0
                   private:
                     type: boolean
                     description: Annotation privée
@@ -858,6 +863,9 @@ components:
         checksum:
           type: string
           description: MD5 en base64
+        watermarked:
+          type: boolean
+          description: Filigrane déjà posé par l'instance d'origine (depuis la gem 0.17.0)
     DossierSnapshot:
       type: object
       required:
@@ -875,6 +883,13 @@ components:
         state_id:
           type: string
           description: Identifiant de l'état envoyé (0.7.0). Absent avant la 0.7.0.
+        compatible_state_ids:
+          type: array
+          items:
+            type: string
+          description: 'États dont l''image ne diffère que par des éléments secondaires (étiquettes, annotations privées, archivage). Une décision de la réplique faite sur l''un d''eux est gardée (depuis la gem 0.17.0).
+
+            '
         base_state_id:
           type:
           - string

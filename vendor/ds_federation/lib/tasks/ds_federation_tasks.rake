@@ -21,13 +21,14 @@ namespace :ds_federation do
     puts "Activée          : #{c.enabled}"
     puts "Identifiant      : #{c.instance_id.presence || '(non défini)'}"
     puts "URL de l'API     : #{c.api_url.presence || '(non définie)'}"
-    puts "Clé de signature : #{c.private_key_pem.present? ? 'présente' : 'ABSENTE'}"
+    puts "Clé de signature : #{c.private_key_pem.present? ? "présente, empreinte #{DsFederation::Keys.fingerprints.join(', ')}" : 'ABSENTE'}"
     puts "API des fichiers : #{c.public_files_url.presence || '(non définie)'}"
     puts "Passerelle WSO2 de l'instance partenaire : " \
          "#{c.wso2_token_url.present? ? "#{c.wso2_token_url} (basic #{c.wso2_basic.present? ? 'présent' : 'ABSENT'})" : 'aucune'}"
     puts
     DsFederation::Instance.order(:identifier).each do |i|
       puts "- #{i.identifier} (#{i.status}) #{i.api_url} vue le #{i.last_seen_at || 'jamais'}, fichiers : #{i.files_base_url}"
+      puts "  empreinte de sa clé : #{i.key_fingerprints.join(', ')}"
       puts "  ATTENTION : liaison non chiffrée (http), à réserver aux essais" unless i.https?
     end
     puts "Aucune instance appairée." if DsFederation::Instance.none?
@@ -59,7 +60,11 @@ namespace :ds_federation do
       abort "Usage : bin/rails 'ds_federation:instances:add[https://autre-instance/api/federation]'" if args[:api_url].blank?
       instance = DsFederation::Instance.register!(args[:api_url])
       puts "Instance #{instance.identifier} enregistrée (#{instance.status})."
-      puts "Vérifiez son identité, puis : bin/rails 'ds_federation:instances:approve[#{instance.identifier}]'"
+      puts "Empreinte de sa clé : #{instance.key_fingerprints.join(', ')}"
+      next puts "Clé et adresses inchangées : rien à approuver." if instance.active?
+
+      puts "Comparez cette empreinte avec celle qu'affiche `bin/rails ds_federation:status` sur cette instance."
+      puts "Si elles sont identiques : bin/rails 'ds_federation:instances:approve[#{instance.identifier}]'"
     end
 
     desc "Approuve une instance partenaire"
@@ -93,6 +98,13 @@ namespace :ds_federation do
     DsFederation::DeliverJob.perform_now(shared.id) if failed.positive?
     puts "#{count} événement(s) reçu(s) et #{failed} envoi(s) relancé(s)."
     shared.inbox_events.where(status: "rejected").each { |e| puts "Toujours refusé : n° #{e.sequence} #{e.rejection_reason}" }
+  end
+
+  desc "Renvoie à leur instance partenaire toutes les démarches partagées depuis cette instance (après une mise à jour de la gem)"
+  task resync_procedures: :environment do
+    shared = DsFederation::SharedProcedure.active.where(origin_instance_id: nil).where.not(procedure_id: nil)
+    shared.find_each { |s| DsFederation::Publisher.procedure_changed(s.procedure, "procedure.updated", dedupe: false) }
+    puts "#{shared.count} démarche(s) renvoyée(s)."
   end
 
   desc "Renvoie à l'instance partenaire l'image de tous les dossiers déposés de la démarche partagée"

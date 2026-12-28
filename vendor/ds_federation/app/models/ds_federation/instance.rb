@@ -32,7 +32,12 @@ module DsFederation
       check_scheme!(files_url) if files_url
 
       instance = find_or_initialize_by(identifier: identity.fetch("instance_id"))
-      instance.update!(api_url: announced_url, files_url: files_url, public_jwks: identity.fetch("jwks"))
+      instance.assign_attributes(api_url: announced_url, files_url: files_url, public_jwks: identity.fetch("jwks"))
+      # Partenaire déjà approuvé dont la clé ou l'adresse change : à approuver de nouveau, après vérification.
+      if instance.persisted? && instance.active? && instance.changed?
+        instance.assign_attributes(status: "pending", approved_at: nil)
+      end
+      instance.save!
       instance
     end
 
@@ -57,6 +62,11 @@ module DsFederation
 
     def active?
       status == "active"
+    end
+
+    # Empreintes des clés publiques, à comparer avec celles affichées sur l'instance partenaire.
+    def key_fingerprints
+      Keys.fingerprints(public_jwks)
     end
 
     def client

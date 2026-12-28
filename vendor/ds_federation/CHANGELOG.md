@@ -1,5 +1,31 @@
 # Journal des versions
 
+## 0.17.0 (fiabilité et protection des données)
+
+Aucune migration. Protocole 1.5 inchangé (champs facultatifs ajoutés). **Mettre à jour B puis A, et lancer ensuite sur
+chaque instance `bin/rails ds_federation:resync_procedures`** : les répliques déjà créées reçoivent la nature de leurs
+pièces jointes. Les règles sur les décisions automatiques et les conflits ne valent pleinement qu'avec les deux
+instances en 0.17.0.
+
+- **Titres d'identité** : la nature des pièces jointes (titre d'identité, RIB…) est recopiée. Avant, la réplique les
+  traitait en pièces ordinaires, sans filigrane ni suppression après la décision. Un fichier déjà filigrané ne l'est pas
+  une seconde fois, et un fichier effacé après la décision l'est aussi sur l'autre instance.
+- **Images réécrites par DN** (photo redressée, filigrane) : l'envoi attend la fin du traitement (dix minutes au plus) et
+  relit la taille et l'empreinte. Si l'image change plus tard, une image à jour est envoyée. À la réception, une annonce
+  périmée est remplacée par la suivante au lieu de bloquer la démarche.
+- **Réponse 401** : le jeton WSO2 est redemandé et l'appel rejoué une fois. Si le refus persiste, l'envoi reste en attente
+  au lieu de passer en échec définitif.
+- **Décisions automatiques** (SVA/SVR, démarche déclarative, passage en instruction à la clôture) : prises par l'instance
+  d'origine seulement, et leurs dates sont recopiées.
+- **Conflits** : une décision rendue sur la réplique est gardée si l'origine n'a changé entre-temps que des étiquettes, des
+  annotations privées ou l'archivage. Dans les autres cas, l'origine l'emporte toujours.
+- **Dossier supprimé** sur une instance : plus recréé, ni en double, par les événements suivants.
+- **Verrou de la réplique** : ne se contourne plus en écrivant l'adresse autrement (`/admin/procedures/17-x`). Il couvre
+  toutes les écritures du manager sur la démarche.
+- **Appairage** : un partenaire approuvé dont la clé ou l'adresse change repasse en attente. `instances:add` et `status`
+  affichent les empreintes de clé à comparer.
+- Nouvelle tâche `ds_federation:resync_procedures`. Nouveau test de couverture des colonnes de DN.
+
 ## 0.16.0 (service et autres paramètres de la démarche)
 
 Aucune migration. Protocole 1.5 inchangé (B ignore les attributs qu'il ne connaît pas : A et B peuvent être mis

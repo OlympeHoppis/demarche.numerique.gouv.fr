@@ -11,8 +11,12 @@ module DsFederation
       for_tiers mandataire_first_name mandataire_last_name autorisation_donnees
       last_champ_updated_at last_champ_private_updated_at identity_updated_at
       last_commentaire_updated_at last_commentaire_piece_jointe_updated_at sva_svr_decision_on expired_at
+      declarative_triggered_at sva_svr_decision_triggered_at
       archived archived_at archived_by hidden_by_administration_at hidden_by_user_at hidden_by_reason
     ].freeze
+
+    # Dates posées une seule fois par Démarches Numériques : une image qui ne les connaît pas ne les efface pas.
+    ONCE_ATTRIBUTES = %w[declarative_triggered_at sva_svr_decision_triggered_at].freeze
 
     TRAITEMENT_COLUMNS = %w[state motivation processed_at instructeur_email checkpoint browser_name browser_version browser_supported].freeze
     AVIS_COLUMNS = %w[introduction answer question_label question_answer confidentiel reminded_at revoked_at created_at updated_at].freeze

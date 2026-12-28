@@ -59,6 +59,8 @@ module DsFederation
         events.each do |event|
           apply_one!(event)
         rescue StandardError => e
+          next if e.is_a?(Files::IntegrityError) && supersede!(event)
+
           if transient?(e)
             event.update_columns(rejection_reason: "nouvel essai prévu : #{e.class}: #{e.message}".first(2000))
             Rails.logger.warn("[ds_federation] événement #{event.event_id} : panne passagère, nouvel essai prévu : #{e.message}")
@@ -82,6 +84,38 @@ module DsFederation
           notes = Current.file_notes.presence && "Fichiers non recopiés : #{Current.file_notes.join(' ; ')}".first(2000)
           event.update_columns(status: "applied", applied_at: Time.current, rejection_reason: notes)
         end
+      end
+    end
+
+    # Fichier modifié ou retiré par l'instance d'origine après l'annonce : si une image plus récente du même objet est
+    # déjà arrivée, elle remplace celle-ci (chaque image est complète). Renvoie faux s'il n'y en a pas.
+    def supersede!(event)
+      later = later_image(event) or return false
+
+      InboxEvent.transaction do
+        snapshot = event.body.dig("payload", "snapshot")
+        if event.event_type.start_with?("dossier.")
+          # Changement d'adresse annoncé par l'image sautée : gardé par la suivante.
+          if snapshot["user_previous_email"].present? && later.body.dig("payload", "snapshot", "user_previous_email").blank?
+            later.body["payload"]["snapshot"]["user_previous_email"] = snapshot["user_previous_email"]
+            later.update_columns(body: later.body)
+          end
+          Conflicts.superseded!(event.shared_procedure, snapshot)
+        end
+        event.update_columns(status: "applied", applied_at: Time.current, rejection_reason: nil)
+      end
+      Rails.logger.info("[ds_federation] événement #{event.event_id} remplacé par l'image plus récente n° #{later.sequence}")
+      true
+    end
+
+    def later_image(event)
+      scope = InboxEvent.where(shared_procedure_id: event.shared_procedure_id, origin_instance_id: event.origin_instance_id, status: "received")
+                        .where("sequence > ?", event.sequence).order(:sequence)
+      if event.event_type.start_with?("dossier.")
+        shared_id = event.body.dig("payload", "snapshot", "shared_id")
+        scope.where("event_type LIKE 'dossier.%'").where("body #>> '{payload,snapshot,shared_id}' = ?", shared_id).first
+      elsif Applier::PROCEDURE_EVENTS.include?(event.event_type)
+        scope.where(event_type: Applier::PROCEDURE_EVENTS).first
       end
     end
 

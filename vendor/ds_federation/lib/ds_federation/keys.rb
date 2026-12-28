@@ -30,5 +30,10 @@ module DsFederation
     def public_jwks(key = private_key)
       { keys: [jwk(key).export] }
     end
+
+    # Empreintes (RFC 7638) des clés d'une JWKS, recalculées à partir des clés et non lues dans leur « kid ».
+    def fingerprints(jwks = public_jwks)
+      JWT::JWK::Set.new(jwks.deep_stringify_keys).map { JWT::JWK::Thumbprint.new(_1).generate }
+    end
   end
 end

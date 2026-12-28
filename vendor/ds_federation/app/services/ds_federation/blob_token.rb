@@ -17,8 +17,13 @@ module DsFederation
     end
 
     def find(token)
-      id = verifier.verified(token.to_s, purpose: :ds_federation_blob)
+      id = blob_id(token)
       id && ActiveStorage::Blob.find_by(id: id)
+    end
+
+    # nil si le jeton est inconnu ou expiré.
+    def blob_id(token)
+      verifier.verified(token.to_s, purpose: :ds_federation_blob)
     rescue ActiveSupport::MessageVerifier::InvalidSignature
       nil
     end

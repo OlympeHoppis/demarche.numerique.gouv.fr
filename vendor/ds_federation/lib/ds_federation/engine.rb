@@ -48,6 +48,8 @@ module DsFederation
     # Points d'accroche sur le code de Démarches Numériques (voir lib/ds_federation/hooks.rb).
     config.to_prepare do
       DsFederation::Hooks.install! if DsFederation.enabled?
+      # Décisions automatiques réservées à l'instance d'origine (voir AutomaticDecisions).
+      DsFederation::AutomaticDecisions.install! if DsFederation.enabled?
       # Fichiers déposés dans l'interface pour une démarche partagée (voir UploadPolicy).
       DsFederation::UploadPolicy.install! if DsFederation.enabled?
       # Réplique : mutations GraphQL de démarche refusées (voir GraphqlGuard).

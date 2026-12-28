@@ -72,7 +72,7 @@ module DsFederation
           record.lock!
           next :skip if !force && record.version_vector.to_h["sent_digest"] == digest
 
-          { snapshot: snapshot.merge(Conflicts.sent!(record, digest)) }
+          { snapshot: snapshot.merge(Conflicts.sent!(record, digest, snapshot)) }
         end
       end
     rescue StandardError => e

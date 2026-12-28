@@ -9,17 +9,20 @@ module DsFederation
   # /admin/services/<id>. Sur la réplique, la modification et la suppression d'un service utilisé par une réplique sont
   # refusées, de même que l'affectation d'un autre service à une réplique (/admin/services/add_to_procedure).
   #
-  # Manager (0.16.0) : sur la réplique, un super-administrateur ne modifie pas non plus la démarche depuis
-  # /manager/procedures/<id> (paramètres, suppression, restauration, modèle de pièce justificative).
+  # Manager : sur la réplique, un super-administrateur ne modifie pas non plus la démarche depuis
+  # /manager/procedures/<id>, quelle que soit l'action.
+  #
+  # Les identifiants sont lus comme le font le routeur et ActiveRecord (0.17.0) : « 17-x », « %317 » ou « //17 »
+  # désignent la démarche 17.
   #
   # Exceptions réglables (DS_FEDERATION_REPLICA_ADMIN_ALLOWED, expressions séparées par des virgules, appliquées
   # au chemin après /admin/procedures/<id>) : par défaut, la gestion des instructeurs des groupes et la liste
   # des experts, qui restent propres à chaque instance. Valeur « none » : aucune exception.
   class ReplicaGuard
-    PATH = %r{\A/admin/procedures/(\d+)(/[^?]*)?\z}
-    SERVICE_PATH = %r{\A/admin/services/(\d+)/?\z}
+    PATH = %r{\A/admin/procedures/([^/]+)(/.*)?\z}
+    SERVICE_PATH = %r{\A/admin/services/([^/]+)\z}
     SERVICE_ASSIGN_PATH = "/admin/services/add_to_procedure"
-    MANAGER_PATH = %r{\A/manager/procedures/(\d+)(/discard|/restore|/change_piece_justificative_template)?/?\z}
+    MANAGER_PATH = %r{\A/manager/procedures/([^/]+)(/.*)?\z}
     WRITE_METHODS = %w[POST PATCH PUT DELETE].freeze
     MESSAGE = "Cette démarche est une réplique : elle se modifie uniquement sur son instance d'origine. " \
               "Ici, l'administration est en consultation."
@@ -40,10 +43,10 @@ module DsFederation
         return refuse(request, MESSAGE, "/admin/procedures/#{procedure_id}")
       end
 
-      match = MANAGER_PATH.match(request.path)
-      if match && replica?(match[1].to_i)
-        log(request, "la réplique #{match[1]} (manager)")
-        return refuse(request, MESSAGE, "/manager/procedures/#{match[1]}")
+      match = MANAGER_PATH.match(path_of(request))
+      if match && replica?(id_of(match[1]))
+        log(request, "la réplique #{id_of(match[1])} (manager)")
+        return refuse(request, MESSAGE, "/manager/procedures/#{id_of(match[1])}")
       end
 
       service_id = replica_service_write(request)
@@ -61,9 +64,19 @@ module DsFederation
       Rails.logger.info("[ds_federation] écriture refusée sur #{target} : #{request.request_method} #{request.path}")
     end
 
+    # Chemin tel que le routeur de Rails le découpe (barres obliques en double retirées).
+    def path_of(request)
+      ActionDispatch::Journey::Router::Utils.normalize_path(request.path)
+    end
+
+    # Identifiant tel qu'ActiveRecord le lit : segment décodé, puis converti en entier (« 17-x » => 17).
+    def id_of(segment)
+      Rack::Utils.unescape_path(segment).to_i
+    end
+
     def replica_write(request)
-      match = PATH.match(request.path) or return nil
-      procedure_id = match[1].to_i
+      match = PATH.match(path_of(request)) or return nil
+      procedure_id = id_of(match[1])
       rest = match[2].to_s
       return nil if allowed?(rest)
       return nil unless replica?(procedure_id)
@@ -75,14 +88,14 @@ module DsFederation
     def replica_service_write(request)
       return nil if !defined?(::Service) || !::Procedure.column_names.include?("service_id")
 
-      path = request.path.chomp("/")
+      path = path_of(request)
       if path == SERVICE_ASSIGN_PATH
-        procedure_id = request.params["procedure_id"].to_s
-        return nil if !procedure_id.match?(/\A\d+\z/) || !replica?(procedure_id.to_i)
+        procedure_id = request.params["procedure_id"].to_s.to_i
+        return nil unless replica?(procedure_id)
 
         ::Procedure.where(id: procedure_id).pick(:service_id) || procedure_id
       elsif (match = SERVICE_PATH.match(path))
-        service_id = match[1].to_i
+        service_id = id_of(match[1])
         service_id if replica_procedures.exists?(service_id:)
       end
     end

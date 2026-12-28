@@ -108,11 +108,16 @@ class Wso2Test < FederationTest
     assert_equal [["POST", "/api/federation/ping", true]] * 2, @gateway.forwarded
   end
 
-  test "jeton refusé par la passerelle : oublié, et le suivant est redemandé" do
+  test "jeton refusé par la passerelle : un autre est demandé et l'appel est rejoué une fois" do
     assert_equal 200, @self.client.post("ping", {}).status
     @gateway.valid_tokens.clear # passerelle redémarrée
-    assert_equal 401, @self.client.post("ping", {}).status
     assert_equal 200, @self.client.post("ping", {}).status
+    assert_equal 2, @gateway.token_calls.size
+  end
+
+  test "refus répété : un seul nouvel essai, puis 401 rendu à l'appelant" do
+    @gateway.valid_tokens.define_singleton_method(:include?) { |_| false }
+    assert_equal 401, @self.client.post("ping", {}).status
     assert_equal 2, @gateway.token_calls.size
   end
 
@@ -137,6 +142,8 @@ class Wso2Test < FederationTest
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(pdf), filename: "piece.pdf", content_type: "application/pdf", identify: false)
     ActiveStorage::Attachment.create!(name: "justificatif_motivation", record: dossier, blob: blob)
 
+    DsFederation::Wso2.access_token
+    @gateway.valid_tokens.clear # jeton révoqué : redemandé aussi pour un fichier
     file, headers = @self.client.file_content(DsFederation::BlobToken.generate(blob), max_bytes: pdf.bytesize)
     assert_equal pdf, file.read
     assert_equal Digest::SHA256.hexdigest(pdf), headers["sha256"]
