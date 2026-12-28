@@ -1,0 +1,114 @@
+# Tests des gems de vendor/ (ds_federation, ds_keycloak, ds_offline), à part de ceux de Démarches Numériques.
+name: Gems
+on:
+  pull_request:
+    paths:
+      - 'vendor/**'
+      - 'Gemfile'
+      - 'Gemfile.lock'
+      - '.github/workflows/gems.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gems-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DISABLE_SPRING: '1'
+  VITE_RUBY_AUTO_BUILD: 'false'
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ds_federation, gem: ds_federation }
+          - { name: ds_keycloak, gem: ds_keycloak }
+          - { name: ds_offline, gem: ds_offline }
+          # Les trois gems actives ensemble, comme sur une instance hors ligne connectée par Keycloak.
+          - { name: ensemble, gem: ds_federation, offline: 'true', issuer: 'https://sso.test/realms/dn' }
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: tps_test
+          POSTGRES_DB: tps_test
+          POSTGRES_PASSWORD: tps_test
+        ports: ["5432:5432"]
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup the app runtime and dependencies
+        uses: ./.github/actions/ci-setup-rails
+
+      - name: Download or pre-compile assets
+        uses: ./.github/actions/ci-setup-assets
+
+      - name: Setup bun and node modules
+        uses: ./.github/actions/ci-setup-bun-node
+
+      - name: Setup playwright
+        run: bun playwright install chromium --with-deps
+
+      - name: Run tests
+        env:
+          RAILS_ENV: test
+        run: |
+          if [ -n "${{ matrix.offline }}" ]; then
+            export DS_OFFLINE_ENABLED=true KEYCLOAK_ISSUER="${{ matrix.issuer }}" KEYCLOAK_CLIENT_ID=demarches KEYCLOAK_CLIENT_SECRET=secret
+          fi
+          bundle exec rspec --options vendor/${{ matrix.gem }}/spec/dn.rspec
+
+  bench:
+    name: Banc de ds_federation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/vendor/ds_federation/Gemfile
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: tps_test
+          POSTGRES_DB: tps_test
+          POSTGRES_PASSWORD: tps_test
+        ports: ["5432:5432"]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - name: Run tests
+        working-directory: vendor/ds_federation
+        env:
+          DS_FEDERATION_TEST_DATABASE_URL: postgres://tps_test:tps_test@localhost/ds_federation_test
+        run: bundle exec rake test
+
+  rubocop:
+    name: RuboCop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup the app code and dependencies
+        uses: ./.github/actions/ci-setup-rails
+        with:
+          database: 'false'
+
+      - name: Run RuboCop
+        run: bundle exec rubocop --config vendor/.rubocop.yml vendor/ds_federation vendor/ds_keycloak vendor/ds_offline
