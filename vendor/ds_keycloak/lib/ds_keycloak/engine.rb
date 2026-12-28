@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "ds_keycloak/client"
+require "ds_keycloak/id_token_store"
 require "ds_keycloak/login_button"
 require "ds_keycloak/hooks"
 

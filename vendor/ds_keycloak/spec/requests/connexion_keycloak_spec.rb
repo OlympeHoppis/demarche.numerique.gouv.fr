@@ -134,6 +134,32 @@ describe "Connexion Keycloak à la place de FranceConnect et ProConnect", type: 
   end
 
   describe "déconnexion" do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+
+    before { allow(Rails).to receive(:cache).and_return(cache) }
+
+    def id_token_hint = Rack::Utils.parse_query(URI(response.location).query)["id_token_hint"]
+
+    it "accepte un jeton d'identité plus gros qu'un cookie, et le rend à Keycloak (0.2.2)" do
+      stub_keycloak(groups: Array.new(150) { "/ministere/direction-#{it}/bureau-des-aides" })
+      keycloak_round_trip
+      expect(response).to redirect_to("/")
+      get "/dossiers"
+      expect(response).to have_http_status(:ok)
+
+      delete "/users/sign_out"
+      expect(id_token_hint.bytesize).to be > 4096
+    end
+
+    it "passe quand même par Keycloak si le jeton n'est plus dans le cache" do
+      keycloak_round_trip
+      cache.clear
+      delete "/users/sign_out"
+
+      expect(response.location).to start_with("#{DsKeycloakSpecHelpers::OIDC}/logout?")
+      expect(id_token_hint).to be_nil
+    end
+
     it "ferme aussi la session Keycloak" do
       keycloak_round_trip
       delete "/users/sign_out"
