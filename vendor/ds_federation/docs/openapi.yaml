@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API de fédération ds_federation
-  version: "1.5"
+  version: "1.6"
   summary: API REST entre deux instances Démarches Numériques qui partagent des démarches.
   description: |
     API exposée par la gem `ds_federation` sous le préfixe `DS_FEDERATION_MOUNT_PATH`
@@ -492,10 +492,16 @@ components:
             - dossier.correction_updated
             - dossier.attestation_updated
             - dossier.files_updated
+            - sync.report
+            - sync.request
+            - sync.skipped
           description: |
             - `procedure.published|revision_published|updated` : émis par l'instance d'origine seulement ; payload `{snapshot: ProcedureSnapshot}`.
             - `procedure.closed|unpublished|reopened` : émis par l'une ou l'autre ; payload `ProcedureStatusPayload`.
             - `dossier.*` : émis par l'instance où l'action a eu lieu ; payload `{snapshot: DossierSnapshot}`.
+            - `sync.report` (1.6) : relevé nocturne ; payload `{dossiers: [{shared_id, fingerprint}]}`, 200 dossiers au plus, sans donnée personnelle.
+            - `sync.request` (1.6) : images à renvoyer ; payload `{dossiers: [shared_id], procedure: true}` (chaque clé est facultative).
+            - `sync.skipped` (1.6) : événement écarté à la main par l'instance émettrice ; payload vide, seul le numéro compte.
         subject:
           type: object
           properties:

@@ -14,7 +14,8 @@ module DsFederation
       ActiveRecord.after_all_transactions_commit { perform_later(shared_procedure.id) }
     end
 
-    def perform(shared_procedure_id)
+    # once : une seule tentative (tâche horaire), sans la série de nouveaux essais.
+    def perform(shared_procedure_id, once: false)
       shared_procedure = SharedProcedure.find_by(id: shared_procedure_id)
       return if shared_procedure.nil? || !shared_procedure.partner_instance.active?
 
@@ -25,6 +26,10 @@ module DsFederation
       # Un événement créé pendant que le verrou était tenu a pu voir son propre job abandonner :
       # on vérifie après avoir rendu le verrou.
       self.class.perform_later(shared_procedure.id) if ran && outcome == :done && shared_procedure.outbox_events.pending.exists?
+    rescue Client::Failure => e
+      raise unless once
+
+      Rails.logger.warn("[ds_federation] envoi de la démarche #{shared_procedure_id} : #{e.message}")
     end
 
     private

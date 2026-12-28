@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Nouvelle version d'une démarche partagée, dans les deux sens, et événement refusé : la page « Partage » le montre
-# et les événements suivants attendent.
+# et les autres événements continuent.
 describe "Nouvelles versions et erreurs de synchronisation d'une démarche partagée" do
   let(:administrateur) { administrateurs.default }
   let(:instructeur) { administrateur.user.instructeur }
@@ -54,13 +54,13 @@ describe "Nouvelles versions et erreurs de synchronisation d'une démarche parta
     expect(page).to have_field("Numéro de compte")
   end
 
-  scenario "un événement refusé suspend la suite et s'affiche sur la page « Partage »" do
+  scenario "un événement refusé ne retient que son dossier et s'affiche sur la page « Partage »" do
     replica, shared = create_replica_from_partner!(procedure)
     send_from_partner(shared,
                       ["dossier.updated", {}],
                       ["procedure.closed", { aasm_state: "close", closing_reason: "other", closing_details: "Fin" }])
-    expect(shared.inbox_events.order(:sequence).pluck(:status)).to eq(["rejected", "received"])
-    expect(replica.reload).to be_publiee
+    expect(shared.inbox_events.order(:sequence).pluck(:status)).to eq(["rejected", "applied"])
+    expect(replica.reload).to be_close
 
     login_as administrateur.user, scope: :user
     visit ds_federation_procedure_share_path(replica)

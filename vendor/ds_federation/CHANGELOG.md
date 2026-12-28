@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 0.18.0 (exploitation, protocole 1.6)
+
+**Une migration** (`bin/rails ds_federation:install:migrations`, puis `bin/rails db:migrate`) et **deux tâches planifiées**
+(`bin/rails jobs:schedule`). Mettre à jour B puis A. Aucune nouvelle adresse à déclarer dans WSO2 : tout passe par les
+routes existantes. Tant que l'autre instance est en 0.17.0, aucun relevé ne lui est envoyé.
+
+- **Pannes isolées** : un événement refusé ne retient plus que son dossier. L'image suivante du même dossier, complète,
+  le remplace. Une image de démarche refusée retient encore les dossiers arrivés après elle, jusqu'à l'image suivante. Une
+  pièce jointe momentanément injoignable ne fait attendre que son dossier.
+- **Envois jamais perdus** : une image impossible à construire est notée (`ds_federation_failed_publications`) et refaite.
+  Avant, l'erreur était journalisée et rien ne repartait.
+- **Comparaison nocturne** des deux instances (événements `sync.report` et `sync.request`), sans donnée personnelle.
+- **Supervision** dans le manager et **alertes** par courriel (`DS_FEDERATION_ALERT_EMAILS`).
+- **Tâches planifiées** livrées avec la gem : relance horaire, comparaison et purge nocturnes. Une crontab qui lançait
+  `ds_federation:deliver_pending` ou `ds_federation:purge` peut être retirée.
+
 ## 0.17.0 (fiabilité et protection des données)
 
 Aucune migration. Protocole 1.5 inchangé (champs facultatifs ajoutés). **Mettre à jour B puis A, et lancer ensuite sur

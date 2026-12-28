@@ -37,12 +37,14 @@ namespace :ds_federation do
          "en échec : #{DsFederation::OutboxEvent.where(status: 'failed').count}"
     puts "Événements reçus à appliquer : #{DsFederation::InboxEvent.where(status: 'received').count}, " \
          "refusés : #{DsFederation::InboxEvent.where(status: 'rejected').count}"
+    puts "Images impossibles à construire : #{DsFederation::FailedPublication.count}, " \
+         "dossiers différents après un renvoi : #{DsFederation::Supervision.gaps.count}"
   end
 
-  desc "Relance l'envoi et l'application des événements en attente de toutes les démarches (tâche planifiable)"
+  desc "Relance l'envoi et l'application des événements en attente de toutes les démarches (lancé aussi par la tâche horaire de la gem)"
   task deliver_pending: :environment do
     result = DsFederation::Maintenance.deliver_pending!
-    puts "#{result[:deliver]} démarche(s) à envoyer, #{result[:apply]} à appliquer : jobs lancés."
+    puts "#{result[:deliver]} démarche(s) à envoyer, #{result[:apply]} à appliquer : jobs lancés. #{result[:republished]} image(s) refaite(s)."
   end
 
   desc "Supprime les événements envoyés et appliqués depuis plus de N jours (90 par défaut)"
@@ -89,14 +91,20 @@ namespace :ds_federation do
     end
   end
 
+  desc "Compare maintenant les dossiers d'une démarche partagée avec ceux de l'instance partenaire (fait chaque nuit)"
+  task :reconcile, [:shared_id] => :environment do |_, args|
+    shared = DsFederation::SharedProcedure.find_by!(shared_id: args[:shared_id])
+    DsFederation::Reconciliation.check_partner!(shared.partner_instance)
+    puts "#{DsFederation::Reconciliation.run!(shared)} dossier(s) comparé(s) : l'instance partenaire demandera les images qui lui manquent."
+  end
+
   desc "Relance l'application des événements refusés d'une démarche partagée (après correction)"
   task :retry, [:shared_id] => :environment do |_, args|
     shared = DsFederation::SharedProcedure.find_by!(shared_id: args[:shared_id])
-    count = shared.inbox_events.where(status: "rejected").update_all(status: "received", rejection_reason: nil)
-    failed = shared.outbox_events.where(status: "failed").update_all(status: "pending", last_error: nil)
+    result = DsFederation::Supervision.retry!(shared)
     DsFederation::ApplyJob.perform_now(shared.id)
-    DsFederation::DeliverJob.perform_now(shared.id) if failed.positive?
-    puts "#{count} événement(s) reçu(s) et #{failed} envoi(s) relancé(s)."
+    DsFederation::DeliverJob.perform_now(shared.id) if result[:sent].positive?
+    puts "#{result[:received]} événement(s) reçu(s) et #{result[:sent]} envoi(s) relancé(s)."
     shared.inbox_events.where(status: "rejected").each { |e| puts "Toujours refusé : n° #{e.sequence} #{e.rejection_reason}" }
   end
 

@@ -24,6 +24,10 @@ module DsFederation
           # Droit de partage d'un administrateur, depuis sa fiche du manager.
           post "manager/administrateurs/:administrateur_id/partage", to: "ds_federation_manager/sharing_rights#create", as: :ds_federation_manager_sharing_right
           delete "manager/administrateurs/:administrateur_id/partage", to: "ds_federation_manager/sharing_rights#destroy"
+
+          # Supervision des démarches partagées, dans le manager.
+          get "manager/demarches_partagees", to: "ds_federation_manager/supervision#index", as: :ds_federation_supervision
+          post "manager/demarches_partagees", to: "ds_federation_manager/supervision#update"
         end
       end
     end
@@ -47,6 +51,12 @@ module DsFederation
 
     # Points d'accroche sur le code de Démarches Numériques (voir lib/ds_federation/hooks.rb).
     config.to_prepare do
+      # DN programme les tâches déjà chargées (Cron::CronJob.descendants) et retire les autres de Redis : celles de la gem
+      # doivent être connues même quand le code n'est pas chargé en bloc (bin/rails jobs:schedule).
+      if DsFederation.enabled? && "Cron::CronJob".safe_constantize
+        Cron::DsFederationHourlyJob
+        Cron::DsFederationNightlyJob
+      end
       DsFederation::Hooks.install! if DsFederation.enabled?
       # Décisions automatiques réservées à l'instance d'origine (voir AutomaticDecisions).
       DsFederation::AutomaticDecisions.install! if DsFederation.enabled?

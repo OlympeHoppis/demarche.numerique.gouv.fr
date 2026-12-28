@@ -59,6 +59,8 @@
       <h2 class="fr-h4">État de la synchronisation</h2>
       <ul>
         <li>Événements en attente d'envoi : <%= @pending %></li>
+        <% if @unsent.positive? %><li><strong>Images impossibles à construire, réessayées toutes les heures : <%= @unsent %></strong></li><% end %>
+        <% if @gaps.positive? %><li><strong>Dossiers encore différents sur l'instance partenaire après un renvoi : <%= @gaps %></strong></li><% end %>
         <% unless @shared.partner_instance.https? %><li><strong>Liaison non chiffrée (http) avec l'instance partenaire : à réserver aux essais.</strong></li><% end %>
         <li>Dernier événement envoyé : n° <%= @shared.outbox_events.where(status: "delivered").maximum(:sequence) || "aucun" %></li>
         <li>Dernier événement reçu : n° <%= @shared.inbox_events.maximum(:sequence) || "aucun" %></li>
@@ -78,6 +80,7 @@
     <% if @failed.any? || @rejected.any? %>
       <div class="fr-alert fr-alert--error fr-mt-3w">
         <h2 class="fr-alert__title">Erreurs de synchronisation</h2>
+        <p>Les autres dossiers continuent d'être synchronisés, sauf si l'erreur porte sur la démarche elle-même. Un super-administrateur peut réessayer ou écarter un événement depuis le manager.</p>
         <ul>
           <% @failed.each do |e| %><li>Envoi n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.last_error %></li><% end %>
           <% @rejected.each do |e| %><li>Réception n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.rejection_reason %></li><% end %>
