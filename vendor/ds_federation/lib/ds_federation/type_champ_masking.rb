@@ -18,15 +18,22 @@ module DsFederation
 
     # DS utilise l'adaptateur Flipper « strict » : interroger un drapeau non déclaré lève
     # une erreur. Tant que le drapeau n'a pas été créé, on répond « non » sans appeler Flipper.
-    module ProcedureFlag
-      def feature_enabled?(feature)
-        return super unless feature.to_s == FLAG.to_s
-
-        defined?(::Flipper) && ::Flipper.exist?(FLAG) ? super : false
-      end
-    end
-
+    #
+    # Méthode redéfinie sur la classe, et non ajoutée par prepend : les tests de DS simulent
+    # feature_enabled? avec allow_any_instance_of, que RSpec refuse sur un module placé devant la classe.
     module_function
+
+    def guard_flag!(klass)
+      return if klass.instance_variable_get(:@ds_federation_flag_guarded)
+
+      original = klass.instance_method(:feature_enabled?)
+      klass.define_method(:feature_enabled?) do |feature|
+        next false if feature.to_s == FLAG.to_s && !(defined?(::Flipper) && ::Flipper.exist?(FLAG))
+
+        original.bind_call(self, feature)
+      end
+      klass.instance_variable_set(:@ds_federation_flag_guarded, true)
+    end
 
     def install!
       wanted = DsFederation.config.hidden_type_champs
@@ -35,7 +42,7 @@ module DsFederation
       return warn_unsupported("TypeDeChamp.feature_flag") unless ::TypeDeChamp.respond_to?(:feature_flag)
 
       if defined?(::Procedure) && ::Procedure.method_defined?(:feature_enabled?)
-        ::Procedure.prepend(ProcedureFlag) unless ::Procedure < ProcedureFlag
+        guard_flag!(::Procedure)
       end
 
       classes_to_hide(wanted).each do |klass|

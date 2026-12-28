@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.16.2 (tests)
+
+Aucune migration, aucun changement de comportement. Protocole 1.5 inchangé.
+
+- Masquage des types de champ : `Procedure#feature_enabled?` est redéfinie sur la classe au lieu d'être complétée par
+  `prepend`. Les tests de Démarches Numériques qui la simulent (`AmiFollowComponent`) passent de nouveau.
+- Banc d'essai : Minitest 5, car la version 6 ne contient plus `minitest/mock`.
+
 ## 0.16.1 (champs préremplis)
 
 Aucune migration. Protocole 1.5 inchangé : A et B peuvent être mis à jour séparément.

@@ -6,5 +6,6 @@ gemspec
 
 # Banc d'essai (test/) : Rails et PostgreSQL locaux, sans Démarches Numériques.
 gem "pg"
-gem "minitest"
+# Minitest 6 ne contient plus minitest/mock, dont les tests se servent.
+gem "minitest", "~> 5.25"
 gem "rake"
