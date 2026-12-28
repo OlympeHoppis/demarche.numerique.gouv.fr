@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+
+- Corrigé : une personne membre de nombreux groupes Keycloak ne pouvait pas se connecter. Son jeton d'identité, gardé
+  dans un cookie pour la déconnexion, dépassait les 4 Ko permis. Il est désormais gardé dans le cache de Rails (Redis
+  en production, `REDIS_CACHE_URL`) et le cookie n'en porte qu'une référence. Aucune migration, aucun réglage.
+- Si le jeton n'est plus dans le cache (vidé, ou session ouverte avant cette version), la déconnexion passe toujours par
+  Keycloak, qui demande alors de la confirmer.
+
 ## 0.2.1
 
 - Corrigé : après un passage déconnecté sur une page de DN, l'alerte « Vous devez vous connecter ou vous enregistrer

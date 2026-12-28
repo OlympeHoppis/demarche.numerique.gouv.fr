@@ -583,6 +583,9 @@ components:
                   libelle: { type: string }
                   description: { type: [string, "null"] }
                   mandatory: { type: boolean }
+                  nature:
+                    type: [string, "null"]
+                    description: Nature d'une pièce jointe (titre_identite, rib…), depuis la gem 0.17.0
                   private: { type: boolean, description: Annotation privée }
                   options: { description: JSON brut }
                   condition: { description: JSON brut }
@@ -650,6 +653,7 @@ components:
         content_type: { type: string }
         byte_size: { type: integer, maximum: 8388608 }
         checksum: { type: string, description: MD5 en base64 }
+        watermarked: { type: boolean, description: "Filigrane déjà posé par l'instance d'origine (depuis la gem 0.17.0)" }
     DossierSnapshot:
       type: object
       required: [format_version, shared_id, attributes, champs]
@@ -657,6 +661,12 @@ components:
         format_version: { const: 1 }
         shared_id: { type: string, example: sd_0b7e…, description: Identifiant partagé du dossier }
         state_id: { type: string, description: "Identifiant de l'état envoyé (0.7.0). Absent avant la 0.7.0." }
+        compatible_state_ids:
+          type: array
+          items: { type: string }
+          description: >
+            États dont l'image ne diffère que par des éléments secondaires (étiquettes, annotations privées, archivage).
+            Une décision de la réplique faite sur l'un d'eux est gardée (depuis la gem 0.17.0).
         base_state_id:
           type: [string, "null"]
           description: >-

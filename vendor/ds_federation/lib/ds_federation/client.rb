@@ -100,7 +100,25 @@ module DsFederation
     # Avec un bloc : la réponse est passée au bloc avant lecture du corps (téléchargement en flux).
     # base_url : adresse de base (par défaut l'api_url de l'instance) ; prefix : préfixe par défaut qui la remplace
     # dans le chemin signé (voir Token.canonical_path).
-    def request(method, path, params: {}, body: "", raw: false, base_url: nil, prefix: Token::API_PREFIX, &block)
+    # Un 401 derrière une passerelle WSO2 peut venir d'un jeton révoqué avant son terme (passerelle redémarrée) :
+    # le jeton est redemandé et l'appel rejoué une fois.
+    def request(method, path, retry_unauthorized: Wso2.enabled?, **options, &block)
+      retried = false
+      if block
+        wrapped = lambda do |res|
+          if retry_unauthorized && res.code.to_i == 401
+            retried = true
+          else
+            block.call(res)
+          end
+        end
+      end
+      response = perform(method, path, **options, &wrapped)
+      retried ||= retry_unauthorized && !block && response.status == 401
+      retried ? request(method, path, retry_unauthorized: false, **options, &block) : response
+    end
+
+    def perform(method, path, params: {}, body: "", raw: false, base_url: nil, prefix: Token::API_PREFIX, &block)
       base = URI.parse(base_url || @instance.api_url)
       uri = base.dup
       relative = "/#{path.delete_prefix('/')}"

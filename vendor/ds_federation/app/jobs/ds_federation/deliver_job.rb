@@ -29,17 +29,24 @@ module DsFederation
 
     private
 
-    # :done quand il n'y a plus rien à envoyer, :stopped quand l'envoi est suspendu (événement refusé).
+    # :done quand il n'y a plus rien à envoyer, :stopped quand l'envoi est suspendu (événement refusé),
+    # :waiting quand une image jointe est encore en cours de traitement par Démarches Numériques (voir AnnouncedFiles).
     def deliver_pending(shared_procedure)
       @single = false
       @last_expected = nil
       loop do
         batch = next_batch(shared_procedure)
-        return :done if batch.empty?
+        return @wait_until ? wait_for_files(shared_procedure) : :done if batch.empty?
 
         result = deliver(shared_procedure, batch)
         return :stopped if result == :stopped
       end
+    end
+
+    # Le traitement terminé relance l'envoi (Hooks.blob_changed) ; ce job-ci n'est qu'un filet de sécurité.
+    def wait_for_files(shared_procedure)
+      self.class.set(wait_until: @wait_until + 1.second).perform_later(shared_procedure.id)
+      :waiting
     end
 
     # Lot suivant, dans l'ordre des séquences, sans dépasser le nombre ni la taille maximale
@@ -55,7 +62,10 @@ module DsFederation
         ids << id
         total += size.to_i
       end
-      OutboxEvent.where(id: ids).order(:sequence).to_a
+      # L'ordre est gardé : un événement qui attend ses fichiers retient les suivants.
+      @wait_until = nil
+      OutboxEvent.where(id: ids).order(:sequence).to_a.take_while { (@wait_until = AnnouncedFiles.wait_until(_1)).nil? }
+                 .each { AnnouncedFiles.refresh!(_1) }
     end
 
     def deliver(shared_procedure, batch)
@@ -75,10 +85,13 @@ module DsFederation
         return @single = true if batch.size > 1
 
         fail!(batch, "HTTP 413 : événement trop volumineux pour l'instance partenaire (client_max_body_size du serveur web)")
-      when 401, 404, 422
+      when 404, 422
         fail!(batch, "HTTP #{response.status} #{response.json.to_json.first(500)}")
       else
-        raise Client::Failure.new("HTTP #{response.status}", status: response.status, body: response.json)
+        # Y compris 401 : jeton de la passerelle refusé, partenaire pas encore approuvé… L'envoi reprend quand c'est réglé.
+        message = "HTTP #{response.status} #{response.json.to_json.first(500)}"
+        OutboxEvent.where(id: batch.map(&:id)).update_all(last_error: message)
+        raise Client::Failure.new(message, status: response.status, body: response.json)
       end
     end
 

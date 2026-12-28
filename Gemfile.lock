@@ -10,14 +10,14 @@ GIT
 PATH
   remote: vendor/ds_federation
   specs:
-    ds_federation (0.16.0)
+    ds_federation (0.17.0)
       jwt (>= 2.7, < 4)
       rails (>= 7.1)
 
 PATH
   remote: vendor/ds_keycloak
   specs:
-    ds_keycloak (0.2.1)
+    ds_keycloak (0.2.2)
       openid_connect (>= 2.0)
       rails (>= 7.1)
 

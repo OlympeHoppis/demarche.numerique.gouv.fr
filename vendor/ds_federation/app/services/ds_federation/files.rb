@@ -14,7 +14,8 @@ module DsFederation
   module Files
     class Failure < Error; end
 
-    # Contenu reçu différent de ce qui était annoncé : traité comme une panne passagère (nouvel essai).
+    # Contenu reçu différent de ce qui était annoncé : traité comme une panne passagère (nouvel essai), ou ignoré
+    # si une image plus récente du même objet est déjà arrivée (voir ApplyJob).
     class IntegrityError < Client::Failure; end
 
     # Marque posée sur les fichiers reçus : seuls ceux-là peuvent être réutilisés sans téléchargement.
@@ -45,7 +46,34 @@ module DsFederation
         "content_type" => blob.content_type,
         "byte_size" => blob.byte_size,
         "checksum" => blob.checksum,
-      }
+        # Filigrane déjà posé ici : l'instance qui reçoit le fichier n'en ajoute pas un second.
+        "watermarked" => blob.try(:watermarked_at).present? || nil,
+      }.compact
+    end
+
+    # Démarches auxquelles appartient un fichier, par les objets auxquels il est joint.
+    def procedure_ids_of(blob)
+      ActiveStorage::Attachment.where(blob_id: blob.id).pluck(:record_type, :record_id)
+        .flat_map { |type, id| procedure_ids_for(type, id) }.compact.uniq
+    end
+
+    def procedure_ids_for(type, id)
+      case type
+      when DsModels.champ_record_type then DsModels.procedure_ids_of_dossiers(DsModels.champ_class.where(id: id).select(:dossier_id))
+      when "Dossier" then DsModels.procedure_ids_of_dossiers([id])
+      when "Commentaire", "Avis", "Attestation"
+        klass = type.safe_constantize
+        klass ? DsModels.procedure_ids_of_dossiers(klass.where(id: id).select(:dossier_id)) : []
+      when "Procedure" then [id]
+      when "TypeDeChamp" then [DsModels.procedure_id_of_type_de_champ(id)]
+      when "AttestationTemplate" then defined?(::AttestationTemplate) ? ::AttestationTemplate.where(id: id).pluck(:procedure_id) : []
+      else []
+      end
+    end
+
+    # Fichier reçu d'une autre instance (et non déposé ici).
+    def received?(blob)
+      blob.metadata.is_a?(Hash) && blob.metadata[ORIGIN_METADATA].present?
     end
 
     # Remplace les pièces jointes `names` de l'objet par celles reçues (les autres ne sont pas touchées).
@@ -73,10 +101,17 @@ module DsFederation
     def attach_one!(origin, record_type, record_id, file, known)
       FilePolicy.check_description!(filename: file["filename"], content_type: file["content_type"], byte_size: file["byte_size"])
       blob = known[file["checksum"]] || reuse_blob(origin, file) || download!(origin, file)
+      mark_watermarked!(blob) if file["watermarked"]
       ActiveStorage::Attachment.create!(name: file["name"], record_type: record_type, record_id: record_id, blob: blob)
     rescue FilePolicy::Refused => e
       note_refused(e)
       nil
+    end
+
+    def mark_watermarked!(blob)
+      return unless blob.has_attribute?(:watermarked_at) && blob.watermarked_at.nil? && received?(blob)
+
+      blob.update_columns(watermarked_at: Time.current)
     end
 
     def note_refused(error)
@@ -115,6 +150,8 @@ module DsFederation
       # Refus de règle par l'instance d'origine : même traitement qu'un refus local.
       code = e.body.is_a?(Hash) ? e.body["error"].to_s : ""
       raise FilePolicy::Refused.new(code, e.message) if code.start_with?("file_") && code != "file_not_found"
+      # Fichier retiré ou agrandi par l'instance d'origine depuis l'annonce : une image à jour va suivre.
+      raise IntegrityError, "#{file['filename']} : #{e.message}" if [404, 413].include?(e.status)
 
       raise
     end

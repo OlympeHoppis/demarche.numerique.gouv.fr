@@ -60,7 +60,9 @@ module DsKeycloak
     # (au lieu de la page d'accueil, à la fin de Users::SessionsController#destroy).
     module SessionsControllerHook
       def destroy
-        @ds_keycloak_id_token = cookies.encrypted[DsKeycloak::SessionsController::ID_TOKEN_COOKIE]
+        reference = cookies.encrypted[DsKeycloak::SessionsController::ID_TOKEN_COOKIE]
+        @ds_keycloak_session = reference.present?
+        @ds_keycloak_id_token = DsKeycloak::IdTokenStore.take(reference)
         cookies.delete(DsKeycloak::SessionsController::ID_TOKEN_COOKIE)
         super
       end
@@ -68,7 +70,7 @@ module DsKeycloak
       private
 
       def respond_to_on_destroy(*, **)
-        url = keycloak_logout_url(@ds_keycloak_id_token) if @ds_keycloak_id_token.present?
+        url = keycloak_logout_url(@ds_keycloak_id_token) if @ds_keycloak_session
         return super if url.blank?
 
         redirect_to url, allow_other_host: true, status: :see_other

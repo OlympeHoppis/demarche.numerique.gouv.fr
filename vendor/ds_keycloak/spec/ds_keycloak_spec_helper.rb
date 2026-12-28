@@ -19,7 +19,7 @@ module DsKeycloakSpecHelpers
   OIDC = "#{ISSUER}/protocol/openid-connect"
   SIGNING_KEY = OpenSSL::PKey::RSA.generate(2048)
 
-  def stub_keycloak(email: "agent@exemple.fr", email_verified: true, sub: "kc-sub-1", amr: nil, acr: "1")
+  def stub_keycloak(email: "agent@exemple.fr", email_verified: true, sub: "kc-sub-1", amr: nil, acr: "1", groups: nil)
     stub_request(:get, "#{ISSUER}/.well-known/openid-configuration").to_return_json(body: {
       issuer: ISSUER,
       authorization_endpoint: "#{OIDC}/auth",
@@ -36,7 +36,7 @@ module DsKeycloakSpecHelpers
     @keycloak_token_requests = []
     stub_request(:post, "#{OIDC}/token").to_return do |request|
       @keycloak_token_requests << request
-      claims = { iss: ISSUER, aud: "demarches", sub:, nonce: @keycloak_nonce, acr:, amr:, exp: 5.minutes.from_now.to_i, iat: Time.current.to_i }.compact
+      claims = { iss: ISSUER, aud: "demarches", sub:, nonce: @keycloak_nonce, acr:, amr:, groups:, exp: 5.minutes.from_now.to_i, iat: Time.current.to_i }.compact
       body = { access_token: "kc-access", token_type: "Bearer", expires_in: 300, id_token: JSON::JWT.new(claims).sign(signing_jwk, :RS256).to_s }
       { status: 200, body: body.to_json, headers: { "Content-Type" => "application/json" } }
     end

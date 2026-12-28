@@ -23,7 +23,8 @@ module DsFederation
       pro_connect_restriction pro_connect_for_moral_procedure france_connect_plus_required
     ].freeze
 
-    TYPE_DE_CHAMP_ATTRIBUTES = %w[type_champ libelle description mandatory private].freeze
+    # nature (0.17.0) : titre d'identité, RIB… Elle commande le filigrane, la suppression automatique et les formats.
+    TYPE_DE_CHAMP_ATTRIBUTES = %w[type_champ libelle description mandatory private nature].freeze
 
     # Modèles d'e-mails (anciennes tables par type, et table unique des versions récentes).
     MAIL_TABLES = %w[initiated_mails received_mails closed_mails refused_mails without_continuation_mails re_instructed_mails email_templates].freeze

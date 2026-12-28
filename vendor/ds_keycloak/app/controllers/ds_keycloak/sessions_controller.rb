@@ -57,7 +57,7 @@ module DsKeycloak
     private
 
     def sign_in_from_keycloak(user, auth)
-      write_cookie(ID_TOKEN_COOKIE, auth.id_token)
+      write_cookie(ID_TOKEN_COOKIE, DsKeycloak::IdTokenStore.write(auth.id_token))
       # Double facteur prouvé par Keycloak : pas de lien de confirmation par e-mail pour l'instructeur
       # (mécanisme d'appareil de confiance de DN, partagé avec ProConnect).
       set_pro_connect_session_info_cookie(user.id, mfa: true) if auth.mfa?

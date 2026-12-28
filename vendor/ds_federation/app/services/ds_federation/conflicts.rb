@@ -13,15 +13,41 @@ module DsFederation
   #   Sinon l'origine a changé entre-temps : son image est déjà en route vers la réplique, qui s'alignera.
   #   Seuls les nouveaux messages et avis de l'image écartée sont gardés.
   # Images sans state_id (instance en 0.6.0 ou avant) : appliquées comme avant.
+  #
+  # Exception (décidée le 2026-12-28) : une décision rendue sur la réplique est gardée quand l'origine n'a changé
+  # entre-temps que des éléments secondaires : étiquettes, annotations privées, archivage. L'usager a pu en être prévenu.
+  # - L'origine retient les états dont sa version ne diffère que par ces éléments (version_vector["compatible"]) et les
+  #   joint à ses images (compatible_state_ids). Une décision faite sur l'un d'eux est appliquée, en gardant les
+  #   éléments secondaires de l'origine, puis le résultat est renvoyé à la réplique.
+  # - La réplique qui reçoit entre-temps l'image de l'origine n'en prend, elle aussi, que les éléments secondaires :
+  #   sa décision et son attestation restent en place jusqu'à ce que l'origine les ait reçues.
   module Conflicts
+    SECONDARY_ATTRIBUTES = %w[archived archived_at archived_by last_champ_private_updated_at].freeze
+    # Éléments de l'image hors comparaison : secondaires, calculés localement ou propres à l'envoi.
+    NOT_COMPARED = %w[labels user_previous_email state_id base_state_id compatible_state_ids].freeze
+    DECISIONS = %w[accepte refuse sans_suite].freeze
+    MAX_COMPATIBLE = 50
+
     module_function
 
     # Champs ajoutés à l'image envoyée ; l'état retenu devient celui envoyé.
-    def sent!(record, digest)
+    def sent!(record, digest, snapshot)
       vector = record.version_vector.to_h
+      previous = vector["state"]
       state = Ulid.generate
-      record.update_columns(version_vector: vector.merge("sent_digest" => digest, "state" => state), updated_at: Time.current)
-      { "state_id" => state, "base_state_id" => vector["state"] }
+      changes = { "sent_digest" => digest, "state" => state }
+
+      if record.shared_procedure.origin_here?
+        core = core_digest(snapshot)
+        compatible = previous && vector["core"] == core ? (Array(vector["compatible"]) + [previous]).uniq.last(MAX_COMPATIBLE) : []
+        changes.merge!("core" => core, "compatible" => compatible)
+      elsif !vector.key?("local_base")
+        # Dernier état commun, avant les modifications faites ici et pas encore reprises par l'origine.
+        changes["local_base"] = previous
+      end
+
+      record.update_columns(version_vector: vector.merge(changes), updated_at: Time.current)
+      { "state_id" => state, "base_state_id" => previous, "compatible_state_ids" => compatible.presence }.compact.reverse_merge("base_state_id" => nil)
     end
 
     # Vrai si l'image reçue doit être écartée (seule l'instance d'origine écarte).
@@ -32,17 +58,71 @@ module DsFederation
       !current.nil? && snapshot["base_state_id"] != current
     end
 
+    # Origine : image périmée, mais qui porte une décision que seuls des changements secondaires ont croisée.
+    def keep_partner_decision?(record, dossier, snapshot)
+      decision?(snapshot, dossier) && compatible?(record, snapshot)
+    end
+
+    # Réplique : l'image de l'origine, faite avant qu'elle connaisse la décision prise ici, ne change que du secondaire.
+    def keep_local_decision?(shared_procedure, record, dossier, snapshot)
+      return false if shared_procedure.origin_here?
+
+      base = record.version_vector.to_h["local_base"]
+      base.present? && Array(snapshot["compatible_state_ids"]).include?(base) &&
+        DECISIONS.include?(dossier.state.to_s) && snapshot.dig("attributes", "state") != dossier.state.to_s
+    end
+
     # Image appliquée : son état devient l'état connu des deux côtés, et la prochaine
     # modification locale sera envoyée (empreinte oubliée).
-    def applied!(record, snapshot)
-      vector = record.version_vector.to_h.except("sent_digest")
+    def applied!(record, snapshot, dossier)
+      vector = record.version_vector.to_h.except("sent_digest", "local_base", "compatible", "core")
       vector["state"] = snapshot["state_id"] if snapshot["state_id"]
+      if record.shared_procedure.origin_here?
+        vector["core"] = core_digest(DossierSnapshot.build(dossier.reload, record.shared_id, shared_procedure: record.shared_procedure))
+      end
       record.update_columns(version_vector: vector, updated_at: Time.current)
     end
 
-    def count!(record)
+    # Image écartée : comptée. Si elle était compatible, une décision prise ensuite sur elle l'est aussi.
+    def discarded!(record, snapshot)
       vector = record.version_vector.to_h
-      record.update_columns(version_vector: vector.merge("conflicts" => vector["conflicts"].to_i + 1, "last_conflict_at" => Time.current.utc.iso8601))
+      changes = { "conflicts" => vector["conflicts"].to_i + 1, "last_conflict_at" => Time.current.utc.iso8601 }
+      if compatible?(record, snapshot)
+        changes["compatible"] = (Array(vector["compatible"]) + [snapshot["state_id"]]).uniq.last(MAX_COMPATIBLE)
+      end
+      record.update_columns(version_vector: vector.merge(changes))
+    end
+
+    # Image sautée parce qu'une image plus récente du même dossier est déjà arrivée : celle-ci s'appuie sur son état.
+    def superseded!(shared_procedure, snapshot)
+      record = SharedRecord.lookup(shared_procedure, snapshot["shared_id"], "Dossier")
+      return if record.nil? || snapshot["state_id"].nil?
+      return discarded!(record, snapshot) if stale?(shared_procedure, record, snapshot)
+
+      vector = record.version_vector.to_h.except("compatible", "core")
+      record.update_columns(version_vector: vector.merge("state" => snapshot["state_id"]))
+    end
+
+    def decision?(snapshot, dossier)
+      state = snapshot.dig("attributes", "state")
+      DECISIONS.include?(state) && state != dossier.state.to_s
+    end
+
+    def compatible?(record, snapshot)
+      snapshot["base_state_id"].present? && Array(record.version_vector.to_h["compatible"]).include?(snapshot["base_state_id"])
+    end
+
+    # Empreinte de l'image sans ses éléments secondaires.
+    def core_digest(snapshot)
+      data = JSON.parse(snapshot.to_json).except(*NOT_COMPARED)
+      data["attributes"] = data["attributes"].to_h.except(*SECONDARY_ATTRIBUTES, "expired_at")
+      data["champs"] = Array(data["champs"]).reject { private_champ?(_1) }
+      JsonbValue.digest(data)
+    end
+
+    # Valeur brute de la colonne : booléen, ou « t » / « f » lu tel qu'en base.
+    def private_champ?(data)
+      ActiveModel::Type::Boolean.new.cast(data["private"]) == true
     end
   end
 end

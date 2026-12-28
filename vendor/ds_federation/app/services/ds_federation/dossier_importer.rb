@@ -29,31 +29,44 @@ module DsFederation
           raise Failure, "identifiant de dossier invalide : #{shared_id.first(80)}" unless shared_id.start_with?("sd_")
 
           record = SharedRecord.lookup(@shared_procedure, shared_id, "Dossier")
-          dossier = record&.record || create_dossier!(procedure)
+          dossier = record ? record.record : create_dossier!(procedure)
+          if dossier.nil?
+            # Supprimé ici (fin de conservation, demande de l'usager…) : il n'est pas recréé.
+            Rails.logger.info("[ds_federation] dossier #{shared_id} supprimé ici : image ignorée")
+            return nil
+          end
           if dossier.revision&.procedure_id != procedure.id
             raise Failure, "le dossier #{shared_id} n'appartient pas à la démarche #{@shared_procedure.shared_id}"
           end
           record ||= SharedRecord.create!(shared_procedure: @shared_procedure, shared_id: shared_id, record: dossier)
           record.lock!
 
-          if Conflicts.stale?(@shared_procedure, record, @snapshot)
+          if Conflicts.keep_local_decision?(@shared_procedure, record, dossier, @snapshot)
+            Rails.logger.info("[ds_federation] dossier #{shared_id} : décision prise ici gardée, seuls les éléments secondaires sont repris")
+            apply_secondary!(dossier)
+            return dossier
+          end
+
+          stale = Conflicts.stale?(@shared_procedure, record, @snapshot)
+          keep_secondary = stale && Conflicts.keep_partner_decision?(record, dossier, @snapshot)
+          if stale && !keep_secondary
             # Modification concurrente perdue (la version de l'instance d'origine l'emporte) : on ne garde
             # que les nouveaux messages et avis, qui s'ajoutent sans rien écraser.
             Rails.logger.warn("[ds_federation] dossier #{shared_id} : modification concurrente de #{@origin&.identifier} ignorée, " \
                               "la version de l'instance d'origine l'emporte")
             sync_commentaires!(dossier, only_new: true)
             sync_avis!(dossier, only_new: true)
-            Conflicts.count!(record)
+            Conflicts.discarded!(record, @snapshot)
             return dossier
           end
 
-          update_dossier!(dossier, procedure, record)
+          update_dossier!(dossier, procedure, record, except: keep_secondary ? Conflicts::SECONDARY_ATTRIBUTES : [])
           sync_individual!(dossier)
           sync_etablissement!(dossier)
-          sync_champs!(dossier)
+          sync_champs!(dossier, only: keep_secondary ? :public : nil)
           sync_traitements!(dossier)
           sync_commentaires!(dossier)
-          sync_labels!(dossier)
+          sync_labels!(dossier) unless keep_secondary
           sync_avis!(dossier)
           sync_by_commentaire!("DossierCorrection", "corrections", DossierSnapshot::CORRECTION_COLUMNS, dossier)
           sync_by_commentaire!("DossierPendingResponse", "pending_responses", DossierSnapshot::PENDING_RESPONSE_COLUMNS, dossier)
@@ -61,13 +74,33 @@ module DsFederation
           sync_attestation!(dossier)
           update_expiration!(dossier)
           # L'état reçu devient l'état connu des deux côtés : la prochaine modification locale sera envoyée.
-          Conflicts.applied!(record, @snapshot)
+          Conflicts.applied!(record, @snapshot, dossier)
+          after_apply(dossier, merged: keep_secondary)
           dossier
         end
       end
     end
 
     private
+
+    # Éléments secondaires seulement (voir Conflicts) : étiquettes, annotations privées, archivage.
+    def apply_secondary!(dossier)
+      columns = ::Dossier.column_names & Conflicts::SECONDARY_ATTRIBUTES
+      dossier.update_columns((@snapshot["attributes"] || {}).slice(*columns).merge("updated_at" => Time.current))
+      sync_champs!(dossier, only: :private)
+      sync_labels!(dossier)
+    end
+
+    # Suites données par l'instance d'origine, une fois l'image enregistrée.
+    def after_apply(dossier, merged:)
+      return unless @shared_procedure.origin_here?
+
+      ActiveRecord.after_all_transactions_commit do
+        AutomaticDecisions.process_later(dossier)
+        # Décision de la réplique et éléments secondaires d'ici réunis : le résultat est renvoyé à la réplique.
+        Current.set(applying: false) { Publisher.dossier_changed(dossier, "updated", force: true) } if merged
+      end
+    end
 
     def create_dossier!(procedure)
       revision = procedure.published_revision || procedure.draft_revision
@@ -77,9 +110,10 @@ module DsFederation
       dossier
     end
 
-    def update_dossier!(dossier, procedure, record)
-      columns = ::Dossier.column_names
+    def update_dossier!(dossier, procedure, record, except: [])
+      columns = ::Dossier.column_names - except
       attributes = (@snapshot["attributes"] || {}).select { |k, _| columns.include?(k) && DossierSnapshot::DOSSIER_ATTRIBUTES.include?(k) }
+      attributes.reject! { |k, v| v.nil? && DossierSnapshot::ONCE_ATTRIBUTES.include?(k) }
       check_state!(attributes["state"]) if attributes.key?("state")
       groupe = procedure.groupe_instructeurs.find_by(label: @snapshot["groupe_instructeur_label"]) || procedure.defaut_groupe_instructeur
       attributes["groupe_instructeur_id"] = groupe&.id if columns.include?("groupe_instructeur_id")
@@ -155,11 +189,13 @@ module DsFederation
 
     # Remplace les champs du flux principal par ceux reçus. Les pièces jointes déjà présentes
     # (même empreinte) sont réutilisées, les autres sont téléchargées depuis l'instance d'origine.
-    def sync_champs!(dossier)
+    # only : :public (formulaire) ou :private (annotations) pour ne toucher qu'à une partie.
+    def sync_champs!(dossier, only: nil)
       klass = DsModels.champ_class
       columns = klass.column_names
       scope = klass.where(dossier_id: dossier.id)
       scope = scope.where(stream: "main") if columns.include?("stream")
+      scope = scope.where(private: only == :private) if only
 
       known_blobs = existing_blobs(scope)
       old_ids = scope.pluck(:id)
@@ -168,6 +204,8 @@ module DsFederation
       klass.where(id: old_ids).delete_all
 
       (@snapshot["champs"] || []).each do |data|
+        next if only && Conflicts.private_champ?(data) != (only == :private)
+
         row = data.slice(*(DossierSnapshot::CHAMP_COLUMNS & columns))
         # Le type (STI) vient de l'autre instance : uniquement une classe de champ.
         raise Failure, "type de champ refusé : #{row['type'].to_s.first(80)}" if row.key?("type") && !row["type"].to_s.match?(/\AChamps::\w+\z/)

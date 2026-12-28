@@ -71,6 +71,7 @@ module DsFederation
       sync_files!(procedure)
       sync_publication!(procedure.reload, administrateur)
       sync_type_de_champ_files!(procedure)
+      sync_missing_natures!(procedure)
       ProcedureExtras.apply!(procedure.reload, @snapshot)
     end
 
@@ -87,6 +88,19 @@ module DsFederation
           Files.replace!(origin: @origin, record_type: "TypeDeChamp", record_id: tdc.id,
                          files: data["files"], names: ProcedureSnapshot::TYPE_DE_CHAMP_FILES)
         end
+      end
+    end
+
+    # Répliques d'avant 0.17.0, créées sans la nature des pièces jointes : elle est posée aussi sur les champs des
+    # versions précédentes, encore utilisées par les dossiers déjà déposés.
+    def sync_missing_natures!(procedure)
+      return unless ::TypeDeChamp.column_names.include?("nature")
+
+      Array(@snapshot.dig("form", "types_de_champ")).each do |data|
+        next if data["nature"].blank?
+
+        DsModels.types_de_champ_of(procedure).where(stable_id: data["stable_id"], type_champ: data["type_champ"], nature: nil)
+          .update_all(nature: data["nature"])
       end
     end
 

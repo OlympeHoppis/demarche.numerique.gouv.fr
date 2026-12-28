@@ -51,9 +51,10 @@ module DsFederation
         @blob.service.download_chunk(@blob.key, 0...[@blob.byte_size, 64 * 1024].min)
       end
 
-      # SHA-256 du contenu, calculé en flux et mémorisé (le contenu d'un blob ne change pas).
+      # SHA-256 du contenu, calculé en flux et mémorisé. Démarches Numériques réécrit certaines images sur place
+      # (photo redressée, filigrane) : l'empreinte MD5 du blob, mise à jour alors, fait partie de la clé.
       def sha256_hex
-        @sha256_hex ||= Rails.cache.fetch("ds_federation:sha256:#{@blob.key}", expires_in: 30.days) do
+        @sha256_hex ||= Rails.cache.fetch("ds_federation:sha256:#{@blob.key}:#{@blob.checksum}", expires_in: 30.days) do
           digest = Digest::SHA256.new
           @blob.download { |chunk| digest << chunk }
           digest.hexdigest
@@ -61,23 +62,7 @@ module DsFederation
       end
 
       def shared_with_caller?(blob)
-        procedure_ids = ActiveStorage::Attachment.where(blob_id: blob.id).pluck(:record_type, :record_id)
-          .flat_map { |type, id| procedure_ids_for(type, id) }.compact.uniq
-        SharedProcedure.active.where(procedure_id: procedure_ids, partner_instance: current_instance).exists?
-      end
-
-      def procedure_ids_for(type, id)
-        case type
-        when DsModels.champ_record_type then DsModels.procedure_ids_of_dossiers(DsModels.champ_class.where(id: id).select(:dossier_id))
-        when "Dossier" then DsModels.procedure_ids_of_dossiers([id])
-        when "Commentaire", "Avis", "Attestation"
-          klass = type.safe_constantize
-          klass ? DsModels.procedure_ids_of_dossiers(klass.where(id: id).select(:dossier_id)) : []
-        when "Procedure" then [id]
-        when "TypeDeChamp" then [DsModels.procedure_id_of_type_de_champ(id)]
-        when "AttestationTemplate" then defined?(::AttestationTemplate) ? ::AttestationTemplate.where(id: id).pluck(:procedure_id) : []
-        else []
-        end
+        SharedProcedure.active.where(procedure_id: Files.procedure_ids_of(blob), partner_instance: current_instance).exists?
       end
     end
   end

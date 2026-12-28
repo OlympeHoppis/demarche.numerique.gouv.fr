@@ -3,12 +3,12 @@
 Gem Rails (engine) qui ajoute à Démarches Numériques les **démarches partagées** entre deux instances,
 sans modifier le code de l'application. Spécification : voir le document « Démarches partagées entre instances ».
 
-**Version 0.11.2 = lots 1 à 5 + revue de code + règles du 10 décembre + API des fichiers + contrôle des dépôts + API GraphQL + changement d'adresse des usagers** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
+**Version 0.17.0** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 Une description par rôle, versionnée par la version du protocole et tirée de celle-ci par `rake openapi:instances` :
 [instance A, origine](docs/openapi-instance-a-1.5.yaml) et [instance B, réplique](docs/openapi-instance-b-1.5.yaml)
-(protocole 1.5, gem 0.15.1). Les versions précédentes restent dans `docs/` (1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
+(protocole 1.5, gem 0.15.1 et suivantes). Les versions précédentes restent dans `docs/` (1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
 
 - Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
 - Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
@@ -106,6 +106,16 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 - Messagerie : chaque message reçoit un identifiant partagé ; l'instance réceptrice ajoute les messages
   inconnus et met à jour les autres, sans e-mail. Un instructeur inconnu de l'instance réceptrice y est
   créé (compte sans mot de passe utilisable) pour que son message reste attribué à l'administration.
+- Image jointe que DN réécrit après son dépôt (photo redressée, filigrane) : l'envoi attend la fin de ce traitement,
+  dix minutes au plus.
+- Un dossier supprimé sur une instance n'y est pas recréé par les événements suivants de l'autre.
+- Décisions automatiques (SVA/SVR, démarche déclarative, passage en instruction à la clôture) : prises par l'instance
+  d'origine seulement. Si elle est arrêtée, elles attendent son retour.
+- Modifications simultanées : la version de l'instance d'origine l'emporte. Exception : une décision (acceptation, refus,
+  classement sans suite) rendue sur la réplique est gardée si l'origine n'a changé entre-temps que des étiquettes, des
+  annotations privées ou l'archivage. Un message ou un avis suffit à faire primer l'origine.
+- Pour renvoyer toutes les démarches partagées depuis cette instance (après une mise à jour de la gem) :
+  `bin/rails ds_federation:resync_procedures`.
 - Pour renvoyer tous les dossiers déposés d'une démarche (après une mise à jour de la gem) :
   `bin/rails 'ds_federation:resync_dossiers[<shared_id>]'`.
 
@@ -284,6 +294,10 @@ bin/rails 'ds_federation:instances:ping[instance-b.local]'
 # => HTTP 200 {"pong":true,"instance_id":"instance-b.local","you_are":"instance-a.local",...}
 ```
 
+Avant d'approuver, comparez l'empreinte de clé affichée par `instances:add` avec celle que `bin/rails ds_federation:status`
+affiche sur l'autre instance. Un partenaire déjà approuvé dont la clé ou l'adresse change repasse en attente : relancez
+`instances:add`, comparez, puis `instances:approve`.
+
 ## API (préfixe `/api/federation`)
 
 | Méthode et chemin | Authentification | Rôle |
@@ -347,6 +361,10 @@ Parcours couverts (46 scénarios, 10 fichiers) :
   archivage et corbeille ; décision de B affichée à l'usager de A sans second e-mail ;
 - `revisions_et_erreurs_spec.rb` : nouvelle version publiée dans les deux sens, événement refusé affiché sur la page
   « Partage » et suite de la synchronisation suspendue ;
+- `fiabilite_spec.rb` : un scénario par défaut corrigé en 0.17.0 (titres d'identité, images réécrites, 401, décisions
+  automatiques, conflit avec une décision, dossier supprimé, contournement du verrou, changement de clé) ;
+- `couverture_colonnes_spec.rb` : chaque colonne de DN est recopiée ou écartée pour une raison écrite. Il échoue quand une
+  mise à jour de DN ajoute une colonne ;
 - `navigateur_spec.rb` : dépôt, décision, pièce jointe d'un message et étiquette joués dans Chromium, JavaScript de DN
   compris (Playwright, comme les tests `js: true` de DN : `bun playwright install chromium` une fois).
 
