@@ -60,6 +60,8 @@ module DsFederation
       DsFederation::Hooks.install! if DsFederation.enabled?
       # Décisions automatiques réservées à l'instance d'origine (voir AutomaticDecisions).
       DsFederation::AutomaticDecisions.install! if DsFederation.enabled?
+      # Courriels d'expiration : une seule instance écrit à l'usager (voir Expiration).
+      DsFederation::Expiration.install! if DsFederation.enabled?
       # Fichiers déposés dans l'interface pour une démarche partagée (voir UploadPolicy).
       DsFederation::UploadPolicy.install! if DsFederation.enabled?
       # Réplique : mutations GraphQL de démarche refusées (voir GraphqlGuard).

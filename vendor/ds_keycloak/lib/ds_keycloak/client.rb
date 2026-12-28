@@ -8,11 +8,17 @@ module DsKeycloak
   module Client
     ENDPOINT_KEYS = %w[issuer authorization_endpoint token_endpoint userinfo_endpoint end_session_endpoint].freeze
     CACHE_TTL = 1.day
+    LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
+    LOGOUT_TOKEN_MAX_AGE = 5.minutes.to_i
+    CLOCK_SKEW = 1.minute.to_i
 
     Error = Class.new(StandardError)
 
     Authentication = Data.define(:claims, :id_token, :amr, :acr) do
       def sub = claims["sub"].presence
+
+      # Identifiant de la session Keycloak, repris dans le jeton de déconnexion.
+      def sid = claims["sid"].presence
 
       def email = claims["email"].to_s.strip.downcase.presence
 
@@ -30,14 +36,16 @@ module DsKeycloak
 
     module_function
 
-    def authorization_uri(redirect_uri:, state:, nonce:)
-      oidc_client(redirect_uri:).authorization_uri(scope: DsKeycloak.config.scopes, state:, nonce:)
+    # code_verifier : secret PKCE gardé par le navigateur (cookie chiffré) ; Keycloak n'en reçoit ici que l'empreinte.
+    def authorization_uri(redirect_uri:, state:, nonce:, code_verifier:)
+      code_challenge = Base64.urlsafe_encode64(Digest::SHA256.digest(code_verifier), padding: false)
+      oidc_client(redirect_uri:).authorization_uri(scope: DsKeycloak.config.scopes, state:, nonce:, code_challenge:, code_challenge_method: "S256")
     end
 
-    def authenticate(code:, nonce:, redirect_uri:)
+    def authenticate(code:, nonce:, redirect_uri:, code_verifier:)
       client = oidc_client(redirect_uri:)
       client.authorization_code = code
-      access_token = client.access_token!
+      access_token = client.access_token!(code_verifier:)
 
       raw_id_token = access_token.id_token
       raise Error, "réponse de Keycloak sans id_token" if raw_id_token.blank?
@@ -50,6 +58,20 @@ module DsKeycloak
       raise Error, "sub différent entre id_token et userinfo" if claims["sub"] != id_token.sub
 
       Authentication.new(claims:, id_token: raw_id_token, amr: Array(id_token.amr).map(&:to_s), acr: id_token.acr&.to_s)
+    end
+
+    # Jeton de déconnexion envoyé par Keycloak (OpenID Connect Back-Channel Logout 1.0, § 2.6). Renvoie ses claims.
+    def verify_logout_token!(raw)
+      claims = JSON::JWT.decode(raw, jwks_for(raw), %i[RS256 RS384 RS512 PS256 PS384 PS512 ES256 ES384 ES512])
+      now = Time.current.to_i
+      raise Error, "émetteur inattendu" if claims["iss"] != endpoints.fetch("issuer")
+      raise Error, "destinataire inattendu" unless Array(claims["aud"]).include?(DsKeycloak.config.client_id)
+      raise Error, "jeton expiré ou trop ancien" if claims["iat"].to_i < now - LOGOUT_TOKEN_MAX_AGE || (claims["exp"] && claims["exp"].to_i < now - CLOCK_SKEW)
+      raise Error, "ce n'est pas un jeton de déconnexion" unless claims["events"].is_a?(Hash) && claims["events"].key?(LOGOUT_EVENT)
+      raise Error, "nonce interdit dans un jeton de déconnexion" if claims.key?("nonce")
+      raise Error, "ni sid ni sub" if claims["sid"].blank? && claims["sub"].blank?
+
+      claims
     end
 
     # Déconnexion RP-initiated : Keycloak ferme sa session puis renvoie vers post_logout_redirect_uri.
@@ -83,6 +105,8 @@ module DsKeycloak
       kid = JSON::JWT.decode(raw_id_token, :skip_verification).kid
       jwks = JSON::JWK::Set.new(discovery.fetch("jwks"))
       return jwks if kid.blank? || jwks.any? { it[:kid] == kid }
+      # Un jeton forgé ne doit pas faire interroger Keycloak à chaque appel.
+      return jwks unless Rails.cache.write("#{cache_key}:rotation", true, unless_exist: true, expires_in: 30.seconds)
 
       JSON::JWK::Set.new(refresh!.fetch("jwks"))
     end

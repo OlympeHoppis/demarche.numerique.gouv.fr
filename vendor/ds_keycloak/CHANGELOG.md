@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+**Une migration** : `bin/rails ds_keycloak:install:migrations` puis `bin/rails db:migrate` (table `ds_keycloak_sessions`).
+
+- Session fermée dans Keycloak : la session DN qu'elle avait ouverte est fermée aussi (back-channel logout). Adresse
+  `/keycloak/backchannel_logout` à déclarer dans le client Keycloak, voir README.
+- PKCE (S256) à chaque connexion. Une connexion commencée avant la mise à jour est à recommencer.
+- Mode exclusif : le lien d'activation d'un compte, l'invitation d'un expert et le lien de confirmation d'une adresse
+  n'ouvrent plus de session par mot de passe ou par lien ; les deux premiers mènent à Keycloak.
+
 ## 0.2.2
 
 - Corrigé : une personne membre de nombreux groupes Keycloak ne pouvait pas se connecter. Son jeton d'identité, gardé

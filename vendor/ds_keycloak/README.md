@@ -24,12 +24,17 @@ sans modifier le code de l'application : la gem s'installe par une ligne du `Gem
 - **Instructeurs** : si Keycloak atteste d'un double facteur (valeurs `amr` ou `acr` réglables), l'instructeur est dispensé
   du lien de confirmation par e-mail, comme avec ProConnect. Sinon, le parcours de DN est inchangé.
 - **Déconnexion** : après celle de DN, la session Keycloak est fermée aussi (déconnexion initiée par le client).
+- **Session fermée dans Keycloak** (0.3.0) : Keycloak prévient DN (« back-channel logout »), qui ferme la session ouverte
+  par cette connexion. À régler dans le client Keycloak, voir plus bas.
+- **PKCE** (0.3.0) : le code de connexion ne sert qu'au navigateur qui l'a demandé (méthode S256). Aucun réglage.
 - **Mode exclusif** (`KEYCLOAK_EXCLUSIVE=true`) : Keycloak devient la seule connexion. La connexion par mot de passe,
-  l'inscription et la réinitialisation du mot de passe de DN renvoient vers Keycloak.
+  l'inscription, la réinitialisation du mot de passe, le lien d'activation d'un compte et l'invitation d'un expert
+  renvoient vers Keycloak ; l'expert arrive ensuite sur l'avis demandé. Le lien de confirmation d'une adresse la confirme
+  sans ouvrir de session.
 
 Points d'accroche dans DN (tous par la gem) : routes ajoutées avant celles de l'application, gabarit
 `shared/_france_connect_login` remplacé (`app/view_overrides`), `Module#prepend` sur `ProConnectLoginComponent`,
-`ProConnectAdministrateurAnnouncementComponent`, `Users::SessionsController` et `Dossier` (voir `lib/ds_keycloak/hooks.rb`).
+`ProConnectAdministrateurAnnouncementComponent`, `Users::SessionsController`, `Users::ConfirmationsController` et `Dossier` (voir `lib/ds_keycloak/hooks.rb`).
 
 ## Installation
 
@@ -38,7 +43,7 @@ Points d'accroche dans DN (tous par la gem) : routes ajoutées avant celles de l
 gem 'ds_keycloak', path: 'vendor/ds_keycloak'
 ```
 
-Puis créer la table de la gem (et ses colonnes) (`ds_keycloak_identities`, aucune table de DN modifiée) :
+Puis créer les tables de la gem (`ds_keycloak_identities`, `ds_keycloak_sessions` ; aucune table de DN modifiée) :
 
 ```sh
 bin/rails ds_keycloak:install:migrations
@@ -74,13 +79,24 @@ Textes : clés `ds_keycloak.*` (`config/locales`), surchargeables dans les tradu
 Client OpenID Connect confidentiel, flux standard (authorization code), authentification du client par secret.
 L'adresse e-mail doit être dans le jeton ou dans userinfo (portée `email`).
 
+Pour que DN ferme ses sessions en même temps que Keycloak, dans les réglages de déconnexion du client :
+
+- « Backchannel logout URL » : `https://<hôte de DN>/keycloak/backchannel_logout`, joignable depuis le serveur Keycloak ;
+- « Backchannel logout session required » : activé (sinon toutes les sessions Keycloak de la personne sont fermées).
+
+L'appel est authentifié par la signature du royaume. Horloges des deux serveurs à l'heure : un jeton de plus de 5 minutes
+est refusé. PKCE peut être rendu obligatoire dans le client (méthode S256).
+
+Désactiver un compte dans Keycloak empêche toute nouvelle connexion. Pour couper aussi les sessions en cours, fermer ses
+sessions dans Keycloak (onglet « Sessions » de l'utilisateur). Non vérifié sur un vrai Keycloak : à contrôler à l'installation.
+
 ## Limites
 
 - Les démarches qui exigent FranceConnect+ (niveau eIDAS substantiel) restent inaccessibles : Keycloak ne remplace pas
   FranceConnect+.
 - Le pré-remplissage de l'identité depuis FranceConnect (champ « FranceConnect », nom et prénom de l'usager) n'a pas d'équivalent.
-- En mode exclusif, les parcours d'invitation de DN qui font choisir un mot de passe (activation d'un instructeur, expert
-  invité) restent en place ; la personne se connecte ensuite par Keycloak avec la même adresse.
+- En mode exclusif, les courriels d'activation et d'invitation de DN parlent encore d'un mot de passe à choisir : leur texte
+  vient de DN. Le lien mène à Keycloak, où la personne se connecte avec la même adresse.
 
 ## Tests
 

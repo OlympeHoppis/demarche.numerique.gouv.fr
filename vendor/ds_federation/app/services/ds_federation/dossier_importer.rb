@@ -38,12 +38,16 @@ module DsFederation
           if dossier.revision&.procedure_id != procedure.id
             raise Failure, "le dossier #{shared_id} n'appartient pas à la démarche #{@shared_procedure.shared_id}"
           end
-          record ||= SharedRecord.create!(shared_procedure: @shared_procedure, shared_id: shared_id, record: dossier)
+          @notifications = Notifications.state_of(dossier, created: record.nil?)
+          expiration = Expiration.state_of(dossier)
+          record ||= SharedRecord.create!(shared_procedure: @shared_procedure, shared_id: shared_id, record: dossier,
+                                          version_vector: { "deposited" => "there" })
           record.lock!
 
           if Conflicts.keep_local_decision?(@shared_procedure, record, dossier, @snapshot)
             Rails.logger.info("[ds_federation] dossier #{shared_id} : décision prise ici gardée, seuls les éléments secondaires sont repris")
             apply_secondary!(dossier)
+            follow_up(dossier)
             return dossier
           end
 
@@ -51,12 +55,15 @@ module DsFederation
           keep_secondary = stale && Conflicts.keep_partner_decision?(record, dossier, @snapshot)
           if stale && !keep_secondary
             # Modification concurrente perdue (la version de l'instance d'origine l'emporte) : on ne garde
-            # que les nouveaux messages et avis, qui s'ajoutent sans rien écraser.
+            # que les nouveaux messages, avis et invités, qui s'ajoutent sans rien écraser.
             Rails.logger.warn("[ds_federation] dossier #{shared_id} : modification concurrente de #{@origin&.identifier} ignorée, " \
                               "la version de l'instance d'origine l'emporte")
             sync_commentaires!(dossier, only_new: true)
             sync_avis!(dossier, only_new: true)
-            Conflicts.discarded!(record, @snapshot)
+            invited = Invites.sync!(@shared_procedure, dossier, @snapshot["invites"], only_new: true)
+            Conflicts.discarded!(record, @snapshot, dossier)
+            follow_up(dossier)
+            send_back(dossier) if invited # la réplique retire les invités absents de l'image de l'origine
             return dossier
           end
 
@@ -72,9 +79,12 @@ module DsFederation
           sync_by_commentaire!("DossierPendingResponse", "pending_responses", DossierSnapshot::PENDING_RESPONSE_COLUMNS, dossier)
           sync_justificatif!(dossier)
           sync_attestation!(dossier)
+          Invites.sync!(@shared_procedure, dossier, @snapshot["invites"])
+          Expiration.restart!(dossier.reload, expiration)
           update_expiration!(dossier)
           # L'état reçu devient l'état connu des deux côtés : la prochaine modification locale sera envoyée.
           Conflicts.applied!(record, @snapshot, dossier)
+          follow_up(dossier)
           after_apply(dossier, merged: keep_secondary)
           dossier
         end
@@ -95,10 +105,26 @@ module DsFederation
     def after_apply(dossier, merged:)
       return unless @shared_procedure.origin_here?
 
+      ActiveRecord.after_all_transactions_commit { AutomaticDecisions.process_later(dossier) }
+      # Décision de la réplique et éléments secondaires d'ici réunis : le résultat est renvoyé à la réplique.
+      send_back(dossier) if merged
+    end
+
+    def send_back(dossier)
       ActiveRecord.after_all_transactions_commit do
-        AutomaticDecisions.process_later(dossier)
-        # Décision de la réplique et éléments secondaires d'ici réunis : le résultat est renvoyé à la réplique.
-        Current.set(applying: false) { Publisher.dossier_changed(dossier, "updated", force: true) } if merged
+        Current.set(applying: false) { Publisher.dossier_changed(dossier, "updated", force: true) }
+      end
+    end
+
+    # Ce que DN fait après une action locale : pastilles des instructeurs et index de recherche (différé par DN).
+    def follow_up(dossier)
+      Notifications.refresh!(dossier, @notifications)
+      return unless dossier.respond_to?(:index_search_terms_later)
+
+      ActiveRecord.after_all_transactions_commit do
+        dossier.index_search_terms_later
+      rescue StandardError => e
+        Publisher.report(e, "dossier #{dossier.id} : recherche non réindexée")
       end
     end
 

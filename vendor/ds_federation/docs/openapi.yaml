@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API de fédération ds_federation
-  version: "1.6"
+  version: "1.7"
   summary: API REST entre deux instances Démarches Numériques qui partagent des démarches.
   description: |
     API exposée par la gem `ds_federation` sous le préfixe `DS_FEDERATION_MOUNT_PATH`
@@ -489,6 +489,7 @@ components:
             - dossier.annotations_updated
             - dossier.labels_updated
             - dossier.avis_updated
+            - dossier.invites_updated
             - dossier.correction_updated
             - dossier.attestation_updated
             - dossier.files_updated
@@ -678,12 +679,12 @@ components:
           description: >-
             État connu des deux côtés sur lequel l'image a été faite (0.7.0). L'instance d'origine de la démarche
             écarte une image de la réplique dont base_state_id n'est pas son état courant (conflit : l'origine l'emporte) ;
-            elle n'en garde que les nouveaux messages et avis.
+            elle n'en garde que les nouveaux messages, avis et invités.
         user_email: { type: string, format: email }
         groupe_instructeur_label: { type: [string, "null"] }
         attributes:
           type: object
-          description: state, depose_at, en_construction_at, en_instruction_at, processed_at, motivation, for_tiers, mandataire_*, autorisation_donnees, last_*_updated_at, expired_at…
+          description: state, depose_at, en_construction_at, en_instruction_at, processed_at, motivation, for_tiers, mandataire_*, autorisation_donnees, last_*_updated_at, expired_at, conservation_extension (durée ISO 8601, protocole 1.7)…
           additionalProperties: true
         individual:
           type: [object, "null"]
@@ -753,6 +754,19 @@ components:
               files:
                 type: array
                 items: { $ref: "#/components/schemas/Attachment" }
+        invites:
+          type: array
+          description: >-
+            Personnes invitées par l'usager sur le dossier (protocole 1.7), fusionnées par shared_id puis par adresse.
+            Liste complète : une invitation déjà partagée et absente de la liste est retirée. Clé absente : rien ne change.
+          items:
+            type: object
+            properties:
+              shared_id: { type: string, example: si_9c2e… }
+              email: { type: string, format: email }
+              message: { type: [string, "null"] }
+              email_sender: { type: [string, "null"] }
+              created_at: { type: string, format: date-time }
         corrections:
           type: array
           items:

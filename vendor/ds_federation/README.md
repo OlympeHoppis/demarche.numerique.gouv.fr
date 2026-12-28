@@ -7,8 +7,8 @@ sans modifier le code de l'application. Spécification : voir le document « Dé
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 Une description par rôle, versionnée par la version du protocole et tirée de celle-ci par `rake openapi:instances` :
-[instance A, origine](docs/openapi-instance-a-1.6.yaml) et [instance B, réplique](docs/openapi-instance-b-1.6.yaml)
-(protocole 1.6, gem 0.18.0 et suivantes). Les versions précédentes restent dans `docs/` (1.5 : gem 0.15.1 à 0.17.0, 1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
+[instance A, origine](docs/openapi-instance-a-1.7.yaml) et [instance B, réplique](docs/openapi-instance-b-1.7.yaml)
+(protocole 1.7, gem 0.19.0 et suivantes). Les versions précédentes restent dans `docs/` (1.6 : gem 0.18.0, 1.5 : gem 0.15.1 à 0.17.0, 1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
 
 - Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
 - Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
@@ -208,6 +208,19 @@ bin/rails runner 'DsFederation::SharedProcedure.where(origin_instance_id: nil).a
 bin/rails "ds_federation:resync_dossiers[sp_...]"   # pour chaque démarche partagée, sur A puis sur B
 ```
 
+## Suivi des dossiers reçus (0.19.0)
+
+- **Pastilles des instructeurs** : dépôt, modification, message, annotation, avis, correction ou réponse attendue venus de
+  l'autre instance, selon les préférences de chacun. Aucun courriel immédiat ; le récapitulatif périodique de DN les compte.
+- **Recherche** : index refait par DN dans les 5 minutes qui suivent la réception.
+- **Personnes invitées** : recopiées dans les deux sens, sans second courriel. Une invitation faite avant la 0.19.0 est
+  envoyée à la prochaine modification du dossier ou par la comparaison nocturne.
+- **Conservation** : la prolongation est recopiée ; chaque instance supprime sa copie à la même échéance. L'usager et le
+  bénéficiaire sont prévenus par la seule instance où le dossier a été déposé (à défaut, l'instance d'origine). Les
+  instructeurs le sont par la leur.
+- **Modifications simultanées** : la page « Partage » de l'instance d'origine liste les dossiers concernés et les parties
+  qui différaient (formulaire, état, étiquettes…), jamais leur contenu.
+
 ## Exploitation (0.6.0)
 
 - **Serveur web** : les envois d'événements contiennent des images de dossiers. Sur chaque instance, autoriser des corps
@@ -374,6 +387,7 @@ Parcours couverts (46 scénarios, 10 fichiers) :
   planifiées (0.18.0) ;
 - `fiabilite_spec.rb` : un scénario par défaut corrigé en 0.17.0 (titres d'identité, images réécrites, 401, décisions
   automatiques, conflit avec une décision, dossier supprimé, contournement du verrou, changement de clé) ;
+- `confort_spec.rb` : pastilles, recherche, invités, conservation, courriels d'expiration, page des conflits ;
 - `couverture_colonnes_spec.rb` : chaque colonne de DN est recopiée ou écartée pour une raison écrite. Il échoue quand une
   mise à jour de DN ajoute une colonne ;
 - `navigateur_spec.rb` : dépôt, décision, pièce jointe d'un message et étiquette joués dans Chromium, JavaScript de DN

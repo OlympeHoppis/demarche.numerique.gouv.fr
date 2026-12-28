@@ -11,7 +11,7 @@ module DsFederation
   # - La réplique applique toujours les images de l'origine (dans l'ordre des séquences).
   # - L'origine n'applique une image de la réplique que si elle a été faite sur son état courant.
   #   Sinon l'origine a changé entre-temps : son image est déjà en route vers la réplique, qui s'alignera.
-  #   Seuls les nouveaux messages et avis de l'image écartée sont gardés.
+  #   Seuls les nouveaux messages, avis et invités de l'image écartée sont gardés.
   # Images sans state_id (instance en 0.6.0 ou avant) : appliquées comme avant.
   #
   # Exception (décidée le 2026-12-28) : une décision rendue sur la réplique est gardée quand l'origine n'a changé
@@ -27,6 +27,7 @@ module DsFederation
     NOT_COMPARED = %w[labels user_previous_email state_id base_state_id compatible_state_ids].freeze
     DECISIONS = %w[accepte refuse sans_suite].freeze
     MAX_COMPATIBLE = 50
+    MAX_LOG = 5
 
     module_function
 
@@ -83,10 +84,13 @@ module DsFederation
       record.update_columns(version_vector: vector, updated_at: Time.current)
     end
 
-    # Image écartée : comptée. Si elle était compatible, une décision prise ensuite sur elle l'est aussi.
-    def discarded!(record, snapshot)
+    # Image écartée : comptée, avec les parties du dossier qui différaient de la version gardée (jamais leur contenu), pour
+    # la page « Partage ». Si elle était compatible, une décision prise ensuite sur elle l'est aussi.
+    def discarded!(record, snapshot, dossier)
       vector = record.version_vector.to_h
-      changes = { "conflicts" => vector["conflicts"].to_i + 1, "last_conflict_at" => Time.current.utc.iso8601 }
+      at = Time.current.utc.iso8601
+      log = Array(vector["conflict_log"]) + [{ "at" => at, "parts" => differing_parts(record, snapshot, dossier) }]
+      changes = { "conflicts" => vector["conflicts"].to_i + 1, "last_conflict_at" => at, "conflict_log" => log.last(MAX_LOG) }
       if compatible?(record, snapshot)
         changes["compatible"] = (Array(vector["compatible"]) + [snapshot["state_id"]]).uniq.last(MAX_COMPATIBLE)
       end
@@ -97,10 +101,29 @@ module DsFederation
     def superseded!(shared_procedure, snapshot)
       record = SharedRecord.lookup(shared_procedure, snapshot["shared_id"], "Dossier")
       return if record.nil? || snapshot["state_id"].nil?
-      return discarded!(record, snapshot) if stale?(shared_procedure, record, snapshot)
+      return discarded!(record, snapshot, record.record) if stale?(shared_procedure, record, snapshot)
 
       vector = record.version_vector.to_h.except("compatible", "core")
       record.update_columns(version_vector: vector.merge("state" => snapshot["state_id"]))
+    end
+
+    # Clés de Fingerprint.content, le formulaire et les annotations privées étant distingués.
+    def differing_parts(record, snapshot, dossier)
+      return [] if dossier.nil?
+
+      mine = DossierSnapshot.build(dossier.reload, record.shared_id, shared_procedure: record.shared_procedure)
+      kept, discarded = [mine, snapshot].map do |data|
+        data = JSON.parse(data.to_json)
+        annotations, form = Array(data["champs"]).partition { private_champ?(_1) }
+        Fingerprint.content(data).to_h.stringify_keys.merge("champs" => Fingerprint.champs(form), "annotations" => Fingerprint.champs(annotations))
+      end
+      (kept.keys | discarded.keys).reject { kept[_1] == discarded[_1] }
+    end
+
+    # Dossiers d'une démarche dont une modification a été écartée, du plus récent au plus ancien.
+    def recent(shared_procedure, limit)
+      SharedRecord.where(shared_procedure:, record_type: "Dossier").where("version_vector ->> 'last_conflict_at' IS NOT NULL")
+                  .order(Arel.sql("version_vector ->> 'last_conflict_at' DESC")).limit(limit)
     end
 
     def decision?(snapshot, dossier)

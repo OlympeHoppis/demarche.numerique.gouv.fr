@@ -13,7 +13,7 @@
     <% else %>
       <div class="fr-alert fr-alert--info fr-mb-3w">
         <h2 class="fr-alert__title">Réplique d'une démarche de <%= partner %></h2>
-        <p>Cette démarche se gère depuis l'instance d'origine : ici, l'administration est en consultation (paramétrage, formulaire, publication, clôture). Seuls les instructeurs des groupes et les experts se gèrent localement. Les dossiers et leur instruction sont synchronisés dans les deux sens ; si un même dossier est modifié en même temps des deux côtés, la version de l'instance d'origine l'emporte.</p>
+        <p>Cette démarche se gère depuis l'instance d'origine : ici, l'administration est en consultation (paramétrage, formulaire, publication, clôture). Seuls les instructeurs des groupes et les experts se gèrent localement. Les dossiers et leur instruction sont synchronisés dans les deux sens ; si un même dossier est modifié en même temps des deux côtés, la version de l'instance d'origine l'emporte. Les modifications écartées sont listées sur la page « Partage » de l'instance d'origine.</p>
       </div>
     <% end %>
 
@@ -66,6 +66,32 @@
         <li>Dernier événement reçu : n° <%= @shared.inbox_events.maximum(:sequence) || "aucun" %></li>
       </ul>
     </section>
+
+    <% if @conflicts.present? %>
+      <section class="fr-mb-4w">
+        <h2 class="fr-h4">Modifications simultanées</h2>
+        <p>Ces dossiers ont été modifiés en même temps sur les deux instances. La version de cette instance a été gardée, celle de <%= partner %> écartée. Les nouveaux messages, avis et invités ont été repris. Les 20 dossiers les plus récents sont affichés.</p>
+        <div class="fr-table fr-table--bordered">
+          <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+              <caption class="fr-sr-only">Dossiers dont une modification faite sur <%= partner %> a été écartée</caption>
+              <thead><tr><th scope="col">Dossier</th><th scope="col">Dernière modification écartée</th><th scope="col">Parties différentes</th><th scope="col">Nombre</th></tr></thead>
+              <tbody>
+                <% @conflicts.each do |record| %>
+                  <% last = record.version_vector["conflict_log"]&.last.to_h %>
+                  <tr>
+                    <td>№ <%= record.record_id %></td>
+                    <td><%= l(Time.zone.parse(record.version_vector["last_conflict_at"]), format: :short_with_time) %></td>
+                    <td><%= Array(last["parts"]).map { |part| t("ds_federation.conflicts.parts.#{part}") }.to_sentence.presence || "non connues" %></td>
+                    <td><%= record.version_vector["conflicts"] %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div></div></div>
+        </div>
+      </section>
+    <% end %>
 
     <% if @file_notes.any? %>
       <div class="fr-alert fr-alert--warning fr-mt-3w">

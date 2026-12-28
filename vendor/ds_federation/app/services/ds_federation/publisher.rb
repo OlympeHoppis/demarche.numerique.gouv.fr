@@ -75,7 +75,7 @@ module DsFederation
 
     def publish_dossier!(shared, dossier, webhook_event, force: false)
       OutboxEvent.transaction(requires_new: true) do
-        record = SharedRecord.for!(dossier, "sd", shared)
+        record = SharedRecord.for!(dossier, "sd", shared) { _1.version_vector = { "deposited" => "here" } }
         record_event(shared, "dossier.#{webhook_event}", { kind: "dossier", shared_id: record.shared_id }) do
           snapshot = DossierSnapshot.build(dossier.reload, record.shared_id, shared_procedure: shared)
           digest = JsonbValue.digest(snapshot)
