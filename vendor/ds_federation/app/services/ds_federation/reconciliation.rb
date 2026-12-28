@@ -85,7 +85,7 @@ module DsFederation
     # Demande reçue de l'instance partenaire : images envoyées une fois la demande enregistrée comme traitée.
     def answer!(shared, payload)
       ids = SharedRecord.where(shared_procedure_id: shared.id, record_type: "Dossier", shared_id: Array(payload["dossiers"]).map(&:to_s).first(BATCH))
-                        .pluck(:record_id)
+        .pluck(:record_id)
       ActiveRecord.after_all_transactions_commit do
         Current.set(applying: false) do
           Publisher.procedure_changed(shared.procedure, "procedure.updated", dedupe: false) if payload["procedure"] && shared.origin_here?
@@ -117,7 +117,7 @@ module DsFederation
     # Écart déjà visible autrement : une image du dossier attend ou a été refusée ici.
     def waiting?(shared, shared_id)
       shared.inbox_events.where(status: %w[received rejected]).where("event_type LIKE 'dossier.%'")
-            .where("body #>> '{payload,snapshot,shared_id}' = ?", shared_id).exists?
+        .exists?(["body #>> '{payload,snapshot,shared_id}' = ?", shared_id])
     end
 
     def in_flight?(shared, shared_id, reported_at)

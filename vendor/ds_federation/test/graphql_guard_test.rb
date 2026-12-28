@@ -53,7 +53,7 @@ class GraphqlGuardTest < FederationTest
     procedure = create_procedure!
     share!(procedure)
     calls = []
-    DsFederation::Publisher.stub(:procedure_changed, ->(p, type, **) { calls << [p.id, type] }) do
+    DsFederation::Publisher.stub(:procedure_changed, -> (p, type, **) { calls << [p.id, type] }) do
       groupe = GroupeInstructeur.create!(procedure:, label: "Nord")
       groupe.update!(label: "Nord-Est")
     end
@@ -63,8 +63,12 @@ class GraphqlGuardTest < FederationTest
   test "réplique : un groupe renommé sur l'origine est renommé, pas dupliqué" do
     procedure = create_procedure!
     share!(procedure, origin: @partner)
-    snapshot = ->(label) { { "format_version" => DsFederation::ProcedureSnapshot::FORMAT_VERSION,
-                             "groupe_instructeurs" => [{ "shared_id" => "sg_1", "label" => label, "closed" => false }] } }
+    snapshot = -> (label) {
+  {
+    "format_version" => DsFederation::ProcedureSnapshot::FORMAT_VERSION,
+              "groupe_instructeurs" => [{ "shared_id" => "sg_1", "label" => label, "closed" => false }],
+  }
+}
 
     DsFederation::ProcedureImporter.new(snapshot.call("Nord")).send(:sync_groupes!, procedure, nil)
     DsFederation::ProcedureImporter.new(snapshot.call("Nord-Est")).send(:sync_groupes!, procedure, nil)

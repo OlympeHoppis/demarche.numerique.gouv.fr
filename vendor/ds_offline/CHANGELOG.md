@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- **Types de champ retirés même sur une instance reliée à Internet** : règle reprise de `ds_federation`. Réglage
+  `DS_OFFLINE_TYPES_DE_CHAMP_RETIRES`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; l'ancien nom
+  `DS_FEDERATION_HIDDEN_TYPE_CHAMPS` est encore lu. Hors ligne, ces types s'ajoutent à ceux qui appellent Internet.
+- Le flag Flipper `ds_offline_<type>` rend aussi ces types à une démarche.
+- Des tests échouent quand une version de DN ajoute une tâche planifiée ou un type de champ qui n'est pas classé, ou retire un
+  point d'accroche.
+
 ## 0.1.2 (21/12/2026)
 
 - `env.hors-ligne.example` : les adresses fictives (Weasyprint, SMTP, domaines autorisés) et les réglages de

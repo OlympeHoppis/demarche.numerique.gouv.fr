@@ -9,10 +9,10 @@ en:
         state: "application status"
         motivation: "decision reason"
         flags: "archiving or trash"
-        groupe: "team"
+        groupe: "review group"
         individual: "applicant identity"
         champs: "form"
-        annotations: "private annotations"
+        annotations: "internal fields"
         traitements: "decision history"
         commentaires: "messages"
         avis: "opinions"
@@ -21,8 +21,123 @@ en:
         attestation: "certificate"
         invites: "guests"
         extension: "retention period"
-    profile_email_locked: "Your account email address is managed by your sign-in provider: it cannot be changed here."
     replica_read_only: "This procedure is a replica: it can only be changed on its origin instance."
+    section_title: "Sharing"
+    badges:
+      origin:
+        label: "Shared"
+        title: "Procedure shared with another instance: applications are synchronised"
+      replica:
+        label: "Shared (replica)"
+        title: "Replica of a procedure from another instance: applications are synchronised"
+      planned:
+        label: "Sharing planned"
+        title: "Sharing takes effect when the procedure is published"
+    replica_guard:
+      procedure: "This procedure is a replica: it can only be changed on its origin instance. Here, administration is read-only."
+      service: "This service belongs to a shared procedure received from another instance: it can only be changed on the origin instance of the procedure."
+    sharing:
+      already_shared: "this procedure is already shared"
+      not_approved: "instance %{partner} is not approved"
+      has_applications: "applications have already been submitted: sharing a procedure in progress is not supported"
+      refused: "instance %{partner} refused the replica: %{detail}"
+      already_published: "this procedure is already published"
+      cannot_cancel: "the procedure is published: its sharing can no longer be turned off"
+  ds_federation_admin:
+    shares:
+      show:
+        back: "Back to managing the procedure"
+        title: "Sharing the procedure"
+        origin:
+          title: "Procedure shared with %{partner}"
+          text: "Publications of and changes to this procedure are sent to %{partner}. Sharing cannot be turned off."
+        replica:
+          title: "Replica of a procedure from %{partner}"
+          text: "This procedure is managed from the origin instance: here, administration is read-only (settings, form, publication, closing). Only the reviewers of each review group and the experts are managed locally. Applications and their review are synchronised both ways; if the same application is changed on both sides at the same time, the version of the origin instance wins. Discarded changes are listed on the “Sharing” page of the origin instance."
+        info:
+          title: "Sharing details"
+          partner: "Partner instance"
+          remote_number: "Procedure number on %{partner}"
+          unknown_number: "unknown (partner instance unreachable or too old)"
+          admin_url: "Managing the procedure on %{partner}"
+          public_url: "Submission address on %{partner}"
+          origin: "Origin instance"
+          this_instance: "This instance (it wins if there is a conflict)"
+          shared_since: "Shared since"
+          shared_id: "Sharing identifier"
+        new_window: "%{url} – new window"
+        sync:
+          title: "Synchronisation status"
+          pending: "Events waiting to be sent: %{count}"
+          unsent: "Snapshots that could not be built, retried every hour: %{count}"
+          gaps: "Applications still different on the partner instance after being sent again: %{count}"
+          http: "Unencrypted link (http) with the partner instance: for trials only."
+          none: "none"
+          last_sent: "Last event sent: no. %{number}"
+          last_received: "Last event received: no. %{number}"
+        conflicts:
+          title: "Simultaneous changes"
+          text: "These applications were changed at the same time on both instances. The version of this instance was kept and the one from %{partner} was discarded. New messages, opinions and guests were kept. The 20 most recent applications are shown."
+          caption: "Applications with a discarded change made on %{partner}"
+          application: "Application"
+          last_change: "Last discarded change"
+          parts: "Parts that differ"
+          count_label: "Count"
+          unknown_parts: "not known"
+        files:
+          title: "Files not copied"
+          text: "Only JPEG, PNG, PDF and text files of up to 8 MB are exchanged between instances."
+        errors:
+          received: "Received no. %{number} (%{type}): %{reason}"
+          sent: "Sent no. %{number} (%{type}): %{reason}"
+          title: "Synchronisation errors"
+          text: "Other applications are still synchronised, unless the error is about the procedure itself. A super admin can retry or discard an event from the manager."
+        no_partner: "No partner instance is paired. A super admin must first pair an instance (bin/rails ds_federation:instances:add)."
+        intro: "A shared procedure is copied identically to the partner instance: form, internal fields, review groups, service, templates. Applications submitted on either instance, their review and the expert opinions are then synchronised both ways."
+        no_right:
+          title: "You are not allowed to turn on sharing"
+          text: "Every administrator can see this page, but only those with the sharing right can turn sharing on. Ask a super admin for it. Another administrator of this procedure who has the right can also turn it on."
+        form:
+          title: "Turn on sharing"
+          "on": "On"
+          "off": "Off"
+          label: "Share this procedure with %{partner}"
+          the_partner: "the partner instance"
+          hint: "Sharing takes effect when the procedure is published. Until then you can turn it off; afterwards it can no longer be stopped."
+          requested: "Sharing turned on on %{date}."
+          requested_by: "Sharing turned on by %{author} on %{date}."
+          submit: "Save"
+        failed:
+          title: "The planned sharing failed at publication"
+          no_replica: "The replica has not been created on %{partner} yet."
+          retry: "Retry sharing"
+        has_applications: "This procedure is not shared. Applications have already been submitted: sharing a procedure in progress is not supported."
+        share_now:
+          text: "This procedure is published and not shared. No application has been submitted yet: it can be shared right now. Sharing can no longer be stopped afterwards."
+          confirm: "Share this published procedure? Sharing can no longer be stopped afterwards."
+          submit: "Share now with %{partner}"
+          chosen: "the chosen instance"
+      tile:
+        title: "Sharing with another instance"
+        view: "View"
+        configure: "Set up"
+        badge:
+          origin: "Shared"
+          replica: "Replica"
+          planned: "On"
+          failed: "Sharing failed"
+          none: "Off"
+        subtitle:
+          origin: "With %{partner}"
+          replica: "Managed from %{partner}"
+          planned: "Takes effect at publication"
+          none: "Copy the procedure to another instance and synchronise its applications"
+      create:
+        no_right: "You are not allowed to turn on sharing. Ask a super admin."
+        requested: "Sharing is on: the procedure will be copied to %{partner} when it is published."
+        cancelled: "Sharing is off: the procedure stays on this instance."
+        shared: "The procedure is now shared with %{partner}."
+        failed: "Sharing is not possible: %{reason}"
   activerecord:
     errors:
       messages:

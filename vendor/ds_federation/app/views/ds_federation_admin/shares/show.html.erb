@@ -1,88 +1,88 @@
 <div class="fr-container fr-my-4w">
-  <p class="fr-mb-2w"><%= link_to "Retour à la gestion de la démarche", admin_procedure_path(@procedure), class: "fr-link fr-icon-arrow-left-line fr-link--icon-left" %></p>
-  <h1 class="fr-h2">Partage de la démarche</h1>
+  <p class="fr-mb-2w"><%= link_to t(".back"), admin_procedure_path(@procedure), class: "fr-link fr-icon-arrow-left-line fr-link--icon-left" %></p>
+  <h1 class="fr-h2"><%= t(".title") %></h1>
   <p class="fr-text--lead"><%= @procedure.libelle %> · № <%= @procedure.id %></p>
 
   <% if @shared %>
     <% partner = @shared.partner_instance.identifier %>
     <% if @shared.origin_here? %>
       <div class="fr-alert fr-alert--success fr-mb-3w">
-        <h2 class="fr-alert__title">Démarche partagée avec <%= partner %></h2>
-        <p>Les publications et les modifications de cette démarche sont envoyées à <%= partner %>. Le partage ne peut pas être désactivé.</p>
+        <h2 class="fr-alert__title"><%= t(".origin.title", partner:) %></h2>
+        <p><%= t(".origin.text", partner:) %></p>
       </div>
     <% else %>
       <div class="fr-alert fr-alert--info fr-mb-3w">
-        <h2 class="fr-alert__title">Réplique d'une démarche de <%= partner %></h2>
-        <p>Cette démarche se gère depuis l'instance d'origine : ici, l'administration est en consultation (paramétrage, formulaire, publication, clôture). Seuls les instructeurs des groupes et les experts se gèrent localement. Les dossiers et leur instruction sont synchronisés dans les deux sens ; si un même dossier est modifié en même temps des deux côtés, la version de l'instance d'origine l'emporte. Les modifications écartées sont listées sur la page « Partage » de l'instance d'origine.</p>
+        <h2 class="fr-alert__title"><%= t(".replica.title", partner:) %></h2>
+        <p><%= t(".replica.text") %></p>
       </div>
     <% end %>
 
     <section class="fr-mb-4w">
-      <h2 class="fr-h4">Informations de partage</h2>
+      <h2 class="fr-h4"><%= t(".info.title") %></h2>
       <dl class="fr-grid-row fr-grid-row--gutters">
         <div class="fr-col-12 fr-col-md-6">
-          <dt class="fr-text--sm fr-mb-0">Instance partenaire</dt>
+          <dt class="fr-text--sm fr-mb-0"><%= t(".info.partner") %></dt>
           <dd class="fr-ml-0"><%= partner %></dd>
         </div>
         <div class="fr-col-12 fr-col-md-6">
-          <dt class="fr-text--sm fr-mb-0">Numéro de la démarche sur <%= partner %></dt>
-          <dd class="fr-ml-0"><strong><%= @shared.remote_procedure_id ? "№ #{@shared.remote_procedure_id}" : "inconnu (instance partenaire injoignable ou trop ancienne)" %></strong></dd>
+          <dt class="fr-text--sm fr-mb-0"><%= t(".info.remote_number", partner:) %></dt>
+          <dd class="fr-ml-0"><strong><%= @shared.remote_procedure_id ? "№ #{@shared.remote_procedure_id}" : t(".info.unknown_number") %></strong></dd>
         </div>
         <% if (url = @shared.partner_admin_url) %>
           <div class="fr-col-12 fr-col-md-6">
-            <dt class="fr-text--sm fr-mb-0">Gestion de la démarche sur <%= partner %></dt>
-            <dd class="fr-ml-0"><%= link_to url, url, class: "fr-link", target: "_blank", rel: "noopener", title: "#{url} – nouvelle fenêtre" %></dd>
+            <dt class="fr-text--sm fr-mb-0"><%= t(".info.admin_url", partner:) %></dt>
+            <dd class="fr-ml-0"><%= link_to url, url, class: "fr-link", target: "_blank", rel: "noopener", title: t(".new_window", url:) %></dd>
           </div>
         <% end %>
         <% if (url = @shared.partner_public_url) %>
           <div class="fr-col-12 fr-col-md-6">
-            <dt class="fr-text--sm fr-mb-0">Adresse de dépôt sur <%= partner %></dt>
-            <dd class="fr-ml-0"><%= link_to url, url, class: "fr-link", target: "_blank", rel: "noopener", title: "#{url} – nouvelle fenêtre" %></dd>
+            <dt class="fr-text--sm fr-mb-0"><%= t(".info.public_url", partner:) %></dt>
+            <dd class="fr-ml-0"><%= link_to url, url, class: "fr-link", target: "_blank", rel: "noopener", title: t(".new_window", url:) %></dd>
           </div>
         <% end %>
         <div class="fr-col-12 fr-col-md-6">
-          <dt class="fr-text--sm fr-mb-0">Instance d'origine</dt>
-          <dd class="fr-ml-0"><%= @shared.origin_here? ? "Cette instance (elle l'emporte en cas de conflit)" : partner %></dd>
+          <dt class="fr-text--sm fr-mb-0"><%= t(".info.origin") %></dt>
+          <dd class="fr-ml-0"><%= @shared.origin_here? ? t(".info.this_instance") : partner %></dd>
         </div>
         <div class="fr-col-12 fr-col-md-6">
-          <dt class="fr-text--sm fr-mb-0">Partagée depuis le</dt>
-          <dd class="fr-ml-0"><%= l(@shared.created_at, format: "%d/%m/%Y") %></dd>
+          <dt class="fr-text--sm fr-mb-0"><%= t(".info.shared_since") %></dt>
+          <dd class="fr-ml-0"><%= l(@shared.created_at.to_date, format: :short) %></dd>
         </div>
         <div class="fr-col-12 fr-col-md-6">
-          <dt class="fr-text--sm fr-mb-0">Identifiant de partage</dt>
+          <dt class="fr-text--sm fr-mb-0"><%= t(".info.shared_id") %></dt>
           <dd class="fr-ml-0"><code><%= @shared.shared_id %></code></dd>
         </div>
       </dl>
     </section>
 
     <section class="fr-mb-4w">
-      <h2 class="fr-h4">État de la synchronisation</h2>
+      <h2 class="fr-h4"><%= t(".sync.title") %></h2>
       <ul>
-        <li>Événements en attente d'envoi : <%= @pending %></li>
-        <% if @unsent.positive? %><li><strong>Images impossibles à construire, réessayées toutes les heures : <%= @unsent %></strong></li><% end %>
-        <% if @gaps.positive? %><li><strong>Dossiers encore différents sur l'instance partenaire après un renvoi : <%= @gaps %></strong></li><% end %>
-        <% unless @shared.partner_instance.https? %><li><strong>Liaison non chiffrée (http) avec l'instance partenaire : à réserver aux essais.</strong></li><% end %>
-        <li>Dernier événement envoyé : n° <%= @shared.outbox_events.where(status: "delivered").maximum(:sequence) || "aucun" %></li>
-        <li>Dernier événement reçu : n° <%= @shared.inbox_events.maximum(:sequence) || "aucun" %></li>
+        <li><%= t(".sync.pending", count: @pending) %></li>
+        <% if @unsent.positive? %><li><strong><%= t(".sync.unsent", count: @unsent) %></strong></li><% end %>
+        <% if @gaps.positive? %><li><strong><%= t(".sync.gaps", count: @gaps) %></strong></li><% end %>
+        <% unless @shared.partner_instance.https? %><li><strong><%= t(".sync.http") %></strong></li><% end %>
+        <li><%= t(".sync.last_sent", number: @shared.outbox_events.where(status: "delivered").maximum(:sequence) || t(".sync.none")) %></li>
+        <li><%= t(".sync.last_received", number: @shared.inbox_events.maximum(:sequence) || t(".sync.none")) %></li>
       </ul>
     </section>
 
     <% if @conflicts.present? %>
       <section class="fr-mb-4w">
-        <h2 class="fr-h4">Modifications simultanées</h2>
-        <p>Ces dossiers ont été modifiés en même temps sur les deux instances. La version de cette instance a été gardée, celle de <%= partner %> écartée. Les nouveaux messages, avis et invités ont été repris. Les 20 dossiers les plus récents sont affichés.</p>
+        <h2 class="fr-h4"><%= t(".conflicts.title") %></h2>
+        <p><%= t(".conflicts.text", partner:) %></p>
         <div class="fr-table fr-table--bordered">
           <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
             <table>
-              <caption class="fr-sr-only">Dossiers dont une modification faite sur <%= partner %> a été écartée</caption>
-              <thead><tr><th scope="col">Dossier</th><th scope="col">Dernière modification écartée</th><th scope="col">Parties différentes</th><th scope="col">Nombre</th></tr></thead>
+              <caption class="fr-sr-only"><%= t(".conflicts.caption", partner:) %></caption>
+              <thead><tr><th scope="col"><%= t(".conflicts.application") %></th><th scope="col"><%= t(".conflicts.last_change") %></th><th scope="col"><%= t(".conflicts.parts") %></th><th scope="col"><%= t(".conflicts.count_label") %></th></tr></thead>
               <tbody>
                 <% @conflicts.each do |record| %>
                   <% last = record.version_vector["conflict_log"]&.last.to_h %>
                   <tr>
                     <td>№ <%= record.record_id %></td>
                     <td><%= l(Time.zone.parse(record.version_vector["last_conflict_at"]), format: :short_with_time) %></td>
-                    <td><%= Array(last["parts"]).map { |part| t("ds_federation.conflicts.parts.#{part}") }.to_sentence.presence || "non connues" %></td>
+                    <td><%= Array(last["parts"]).map { |part| t("ds_federation.conflicts.parts.#{part}") }.to_sentence.presence || t(".conflicts.unknown_parts") %></td>
                     <td><%= record.version_vector["conflicts"] %></td>
                   </tr>
                 <% end %>
@@ -95,46 +95,46 @@
 
     <% if @file_notes.any? %>
       <div class="fr-alert fr-alert--warning fr-mt-3w">
-        <h2 class="fr-alert__title">Fichiers non recopiés</h2>
-        <p>Seuls les fichiers JPEG, PNG, PDF et texte de 8 Mo au plus sont échangés entre les instances.</p>
+        <h2 class="fr-alert__title"><%= t(".files.title") %></h2>
+        <p><%= t(".files.text") %></p>
         <ul>
-          <% @file_notes.each do |e| %><li>Réception n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.rejection_reason %></li><% end %>
+          <% @file_notes.each do |e| %><li><%= t(".errors.received", number: e.sequence, type: e.event_type, reason: e.rejection_reason) %></li><% end %>
         </ul>
       </div>
     <% end %>
 
     <% if @failed.any? || @rejected.any? %>
       <div class="fr-alert fr-alert--error fr-mt-3w">
-        <h2 class="fr-alert__title">Erreurs de synchronisation</h2>
-        <p>Les autres dossiers continuent d'être synchronisés, sauf si l'erreur porte sur la démarche elle-même. Un super-administrateur peut réessayer ou écarter un événement depuis le manager.</p>
+        <h2 class="fr-alert__title"><%= t(".errors.title") %></h2>
+        <p><%= t(".errors.text") %></p>
         <ul>
-          <% @failed.each do |e| %><li>Envoi n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.last_error %></li><% end %>
-          <% @rejected.each do |e| %><li>Réception n° <%= e.sequence %> (<%= e.event_type %>) : <%= e.rejection_reason %></li><% end %>
+          <% @failed.each do |e| %><li><%= t(".errors.sent", number: e.sequence, type: e.event_type, reason: e.last_error) %></li><% end %>
+          <% @rejected.each do |e| %><li><%= t(".errors.received", number: e.sequence, type: e.event_type, reason: e.rejection_reason) %></li><% end %>
         </ul>
       </div>
     <% end %>
 
   <% elsif @instances.empty? %>
     <div class="fr-alert fr-alert--info">
-      <p>Aucune instance partenaire n'est appairée. Un super-admin doit d'abord appairer une instance (bin/rails ds_federation:instances:add).</p>
+      <p><%= t(".no_partner") %></p>
     </div>
 
   <% else %>
-    <p>Une démarche partagée est recopiée à l'identique sur l'instance partenaire : formulaire, annotations, groupes instructeurs, service, modèles. Les dossiers déposés sur l'une ou l'autre instance, leur instruction et les avis d'experts sont ensuite synchronisés dans les deux sens.</p>
+    <p><%= t(".intro") %></p>
 
     <% unless @can_share %>
       <div class="fr-alert fr-alert--warning fr-mb-3w">
-        <h2 class="fr-alert__title">Vous n'avez pas le droit d'activer le partage</h2>
-        <p>Tout administrateur voit cette page, mais seuls ceux qui ont le droit de partage peuvent l'activer. Demandez-le à un super-administrateur. Un administrateur autorisé de cette démarche peut aussi l'activer.</p>
+        <h2 class="fr-alert__title"><%= t(".no_right.title") %></h2>
+        <p><%= t(".no_right.text") %></p>
       </div>
     <% end %>
 
     <% if @never_published %>
       <%= form_with url: request.path, method: :post, local: true, class: "fr-p-3w fr-mb-3w", html: { style: "border: 1px solid var(--border-default-grey)" } do %>
-        <h2 class="fr-h4">Activer le partage</h2>
+        <h2 class="fr-h4"><%= t(".form.title") %></h2>
         <% if @instances.size > 1 %>
           <div class="fr-select-group">
-            <label class="fr-label" for="instance_id">Instance partenaire</label>
+            <label class="fr-label" for="instance_id"><%= t(".info.partner") %></label>
             <select class="fr-select" id="instance_id" name="instance_id" <%= "disabled" unless @can_share %>>
               <% @instances.each do |instance| %>
                 <option value="<%= instance.id %>" <%= "selected" if @request&.partner_instance_id == instance.id %>><%= instance.identifier %></option>
@@ -147,44 +147,47 @@
         <input type="hidden" name="share" value="0">
         <div class="fr-toggle fr-mb-2w">
           <input type="checkbox" class="fr-toggle__input" id="ds-federation-share" name="share" value="1" aria-describedby="ds-federation-share-hint" <%= "checked" if @request %> <%= "disabled" unless @can_share %>>
-          <label class="fr-toggle__label" for="ds-federation-share" data-fr-checked-label="Activé" data-fr-unchecked-label="Désactivé">
-            Partager cette démarche avec <%= @request&.partner_instance&.identifier || (@instances.size == 1 ? @instances.first.identifier : "l'instance partenaire") %>
+          <label class="fr-toggle__label" for="ds-federation-share" data-fr-checked-label="<%= t(".form.on") %>" data-fr-unchecked-label="<%= t(".form.off") %>">
+            <%= t(".form.label", partner: @request&.partner_instance&.identifier || (@instances.size == 1 ? @instances.first.identifier : t(".form.the_partner"))) %>
           </label>
-          <p class="fr-hint-text" id="ds-federation-share-hint">Le partage sera effectif à la publication. Tant que la démarche n'est pas publiée, vous pouvez le désactiver ; après, il ne pourra plus être arrêté.</p>
+          <p class="fr-hint-text" id="ds-federation-share-hint"><%= t(".form.hint") %></p>
         </div>
         <% if @request %>
-          <p class="fr-text--sm fr-mb-2w">Partage activé<%= " par #{@request.requested_by}" if @request.requested_by.present? %> le <%= l(@request.updated_at, format: "%d/%m/%Y") %>.</p>
+          <p class="fr-text--sm fr-mb-2w">
+            <% date = l(@request.updated_at.to_date, format: :short) %>
+            <%= @request.requested_by.present? ? t(".form.requested_by", author: @request.requested_by, date:) : t(".form.requested", date:) %>
+          </p>
         <% end %>
         <% if @can_share %>
-          <button type="submit" class="fr-btn">Enregistrer</button>
+          <button type="submit" class="fr-btn"><%= t(".form.submit") %></button>
         <% end %>
       <% end %>
 
     <% elsif @request %>
       <div class="fr-alert fr-alert--error fr-mb-3w">
-        <h2 class="fr-alert__title">Le partage prévu a échoué à la publication</h2>
-        <p><%= @request.last_error.presence || "La réplique n'a pas encore été créée sur #{@request.partner_instance.identifier}." %></p>
+        <h2 class="fr-alert__title"><%= t(".failed.title") %></h2>
+        <p><%= @request.last_error.presence || t(".failed.no_replica", partner: @request.partner_instance.identifier) %></p>
       </div>
       <% if @can_share %>
         <%= form_with url: request.path, method: :post, local: true do %>
           <input type="hidden" name="operation" value="retry">
-          <button type="submit" class="fr-btn">Réessayer le partage</button>
+          <button type="submit" class="fr-btn"><%= t(".failed.retry") %></button>
         <% end %>
       <% end %>
 
     <% elsif @has_dossiers %>
       <div class="fr-alert fr-alert--info">
-        <p>Cette démarche n'est pas partagée. Des dossiers y ont déjà été déposés : le partage d'une démarche en cours n'est pas pris en charge.</p>
+        <p><%= t(".has_applications") %></p>
       </div>
 
     <% else %>
-      <p>Cette démarche est publiée et n'est pas partagée. Aucun dossier n'y a encore été déposé : elle peut être partagée dès maintenant. Le partage ne pourra plus être arrêté.</p>
+      <p><%= t(".share_now.text") %></p>
       <% if @can_share %>
-        <%= form_with url: request.path, method: :post, local: true, data: { turbo_confirm: "Partager cette démarche publiée ? Le partage ne pourra plus être arrêté." } do %>
+        <%= form_with url: request.path, method: :post, local: true, data: { turbo_confirm: t(".share_now.confirm") } do %>
           <input type="hidden" name="operation" value="share_now">
           <% if @instances.size > 1 %>
             <div class="fr-select-group">
-              <label class="fr-label" for="instance_id">Instance partenaire</label>
+              <label class="fr-label" for="instance_id"><%= t(".info.partner") %></label>
               <select class="fr-select" id="instance_id" name="instance_id">
                 <% @instances.each do |instance| %><option value="<%= instance.id %>"><%= instance.identifier %></option><% end %>
               </select>
@@ -192,7 +195,7 @@
           <% else %>
             <input type="hidden" name="instance_id" value="<%= @instances.first.id %>">
           <% end %>
-          <button type="submit" class="fr-btn">Partager maintenant avec <%= @instances.size == 1 ? @instances.first.identifier : "l'instance choisie" %></button>
+          <button type="submit" class="fr-btn"><%= t(".share_now.submit", partner: @instances.size == 1 ? @instances.first.identifier : t(".share_now.chosen")) %></button>
         <% end %>
       <% end %>
     <% end %>

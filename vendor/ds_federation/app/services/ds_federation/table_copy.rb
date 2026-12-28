@@ -39,7 +39,7 @@ module DsFederation
         sql = ActiveRecord::Base.sanitize_sql([
           "INSERT INTO #{connection.quote_table_name(table)} (#{names.map { connection.quote_column_name(_1) }.join(', ')}) " \
           "VALUES (#{(['?'] * names.size).join(', ')}) RETURNING id",
-          *values.values.map { _1.is_a?(Hash) || _1.is_a?(Array) ? _1.to_json : _1 }
+          *values.values.map { _1.is_a?(Hash) || _1.is_a?(Array) ? _1.to_json : _1 },
         ])
         [data, connection.select_value(sql)]
       end

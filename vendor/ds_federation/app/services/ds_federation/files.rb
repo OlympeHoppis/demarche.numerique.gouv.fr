@@ -79,7 +79,7 @@ module DsFederation
     # Remplace les pièces jointes `names` de l'objet par celles reçues (les autres ne sont pas touchées).
     # Les fichiers inchangés (même nom, même empreinte) restent en place.
     def replace!(origin:, record_type:, record_id:, files:, names:)
-      files = Array(files).select { names.include?(_1["name"]) }
+      files = Array(files).filter { names.include?(_1["name"]) }
       existing = ActiveStorage::Attachment.where(record_type: record_type, record_id: record_id, name: names).includes(:blob).to_a
       known = existing.map(&:blob).index_by(&:checksum)
 

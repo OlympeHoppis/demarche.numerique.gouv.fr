@@ -105,7 +105,7 @@ namespace :ds_federation do
     DsFederation::ApplyJob.perform_now(shared.id)
     DsFederation::DeliverJob.perform_now(shared.id) if result[:sent].positive?
     puts "#{result[:received]} événement(s) reçu(s) et #{result[:sent]} envoi(s) relancé(s)."
-    shared.inbox_events.where(status: "rejected").each { |e| puts "Toujours refusé : n° #{e.sequence} #{e.rejection_reason}" }
+    shared.inbox_events.where(status: "rejected").find_each { |e| puts "Toujours refusé : n° #{e.sequence} #{e.rejection_reason}" }
   end
 
   desc "Renvoie à leur instance partenaire toutes les démarches partagées depuis cette instance (après une mise à jour de la gem)"

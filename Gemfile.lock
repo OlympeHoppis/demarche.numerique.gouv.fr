@@ -10,21 +10,21 @@ GIT
 PATH
   remote: vendor/ds_federation
   specs:
-    ds_federation (0.19.0)
+    ds_federation (0.20.0)
       jwt (>= 2.7, < 4)
       rails (>= 7.1)
 
 PATH
   remote: vendor/ds_keycloak
   specs:
-    ds_keycloak (0.3.0)
+    ds_keycloak (0.4.0)
       openid_connect (>= 2.0)
       rails (>= 7.1)
 
 PATH
   remote: vendor/ds_offline
   specs:
-    ds_offline (0.1.2)
+    ds_offline (0.2.0)
       rails (>= 7.1)
 
 GEM

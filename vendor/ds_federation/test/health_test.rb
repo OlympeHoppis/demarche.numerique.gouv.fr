@@ -19,7 +19,7 @@ class HealthTest < FederationTest
   end
 
   test "base injoignable ou clé absente : {\"status\":\"ko\"} en 503, sans détail" do
-    DsFederation::Instance.connection.stub(:select_value, ->(*) { raise ActiveRecord::ConnectionNotEstablished, "base" }) do
+    DsFederation::Instance.connection.stub(:select_value, -> (*) { raise ActiveRecord::ConnectionNotEstablished, "base" }) do
       response = get_health
       assert_equal 503, response.status
       assert_equal '{"status":"ko"}', response.body

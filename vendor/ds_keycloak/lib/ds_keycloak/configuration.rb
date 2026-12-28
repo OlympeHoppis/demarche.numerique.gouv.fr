@@ -6,7 +6,8 @@ module DsKeycloak
     LOGIN_METHODS = %w[password pro_connect].freeze
 
     attr_accessor :issuer, :client_id, :client_secret, :redirect_uri, :post_logout_redirect_uri, :scopes,
-      :exclusive, :provider_name, :require_verified_email, :mfa_acr_values, :mfa_amr_values, :session_login_method
+      :exclusive, :provider_name, :require_verified_email, :mfa_acr_values, :mfa_amr_values, :session_login_method,
+      :profile_email_change
 
     def initialize
       # URL du royaume, telle que publiée dans le champ « issuer » de la découverte OpenID Connect :
@@ -36,6 +37,9 @@ module DsKeycloak
       # (Keycloak tient alors lieu de ProConnect pour les démarches réservées à ProConnect).
       @session_login_method = ENV.fetch("KEYCLOAK_SESSION_LOGIN_METHOD", "password")
       @session_login_method = "password" unless LOGIN_METHODS.include?(@session_login_method)
+      # Changement d'adresse depuis le profil DN : « blocked » (défaut) ou « allowed » (voir ProfileEmailGuard).
+      # DS_FEDERATION_PROFILE_EMAIL_CHANGE : nom du réglage avant la 0.4.0, encore lu.
+      @profile_email_change = ENV["KEYCLOAK_PROFILE_EMAIL_CHANGE"].presence || ENV["DS_FEDERATION_PROFILE_EMAIL_CHANGE"].presence || "blocked"
     end
 
     def enabled?

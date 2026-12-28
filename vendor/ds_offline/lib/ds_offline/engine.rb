@@ -7,7 +7,7 @@ module DsOffline
     # Les classes de DN (types de champ, tâches, composants) sont chargées par Zeitwerk :
     # les accroches sont posées une fois l'application prête, et de nouveau à chaque rechargement en développement.
     config.to_prepare do
-      DsOffline::Hooks.install! if DsOffline.enabled?
+      DsOffline::Hooks.install!
     end
 
     # Bouton du menu La Suite dans l'en-tête de DN remplacé par un gabarit vide (voir app/view_overrides).

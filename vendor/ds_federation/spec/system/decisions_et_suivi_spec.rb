@@ -39,8 +39,10 @@ describe "Décisions et suivi des dossiers d'une démarche partagée" do
       page.driver.submit(:post, form["action"], { process_action: action, dossier: { motivation: } })
     end
 
-    { "accept" => ["accepte", "Projet utile au quartier."], "refuse" => ["refuse", "Budget incomplet."],
-      "without-continuation" => ["sans_suite", "Demande en double."], }.each do |operation, (decision, motivation)|
+    {
+      "accept" => ["accepte", "Projet utile au quartier."], "refuse" => ["refuse", "Budget incomplet."],
+      "without-continuation" => ["sans_suite", "Demande en double."],
+    }.each do |operation, (decision, motivation)|
       scenario "la décision « #{decision} » part vers B avec sa motivation et l'historique" do
         visit instructeur_dossier_path(procedure, dossier)
         decide(operation, motivation)

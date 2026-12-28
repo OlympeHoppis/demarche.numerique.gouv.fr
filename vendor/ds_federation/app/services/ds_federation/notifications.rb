@@ -67,8 +67,8 @@ module DsFederation
     def messages!(dossier, before)
       messages = ::Commentaire.where(dossier_id: dossier.id, discarded_at: nil).where("id > ?", before.message_id)
       messages.reject { ::Commentaire::SYSTEM_EMAILS.include?(_1.read_attribute(:email)) }
-              .uniq(&:instructeur_id)
-              .each { ::DossierNotification.create_notification(dossier, :message, except_instructeur: _1.instructeur) }
+        .uniq(&:instructeur_id)
+        .each { ::DossierNotification.create_notification(dossier, :message, except_instructeur: _1.instructeur) }
     end
 
     def avis!(dossier, before, after)

@@ -156,7 +156,8 @@ class Dossier < ActiveRecord::Base
   def emit_webhook_event(event_type) = event_type
 end
 
-class Champ < ActiveRecord::Base
+class ChampData < ActiveRecord::Base
+  self.table_name = "champs"
   self.inheritance_column = :_sti_disabled
 end
 
@@ -179,7 +180,7 @@ end
 module Attachment
   class Validation
     def self.extensions_for(content_types)
-      content_types.flat_map { |ct| Array(Rack::Mime::MIME_TYPES.select { |_ext, type| type == ct }.keys.map { _1.delete_prefix(".") }) }.uniq
+      content_types.flat_map { |ct| Array(Rack::Mime::MIME_TYPES.filter { |_ext, type| type == ct }.keys.map { _1.delete_prefix(".") }) }.uniq
     end
 
     attr_reader :attached_file

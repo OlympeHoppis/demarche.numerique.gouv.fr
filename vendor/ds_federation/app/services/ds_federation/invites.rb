@@ -40,10 +40,12 @@ module DsFederation
         return false
       end
 
-      id = ::Invite.insert_all([{
-        dossier_id: dossier.id, email:, message: data["message"], email_sender: data["email_sender"],
-        user_id: ::User.find_by(email:)&.id, created_at: data["created_at"] || Time.current, updated_at: Time.current,
-      }], returning: [:id]).rows.first.first
+      id = ::Invite.insert_all([
+        {
+          dossier_id: dossier.id, email:, message: data["message"], email_sender: data["email_sender"],
+                user_id: ::User.find_by(email:)&.id, created_at: data["created_at"] || Time.current, updated_at: Time.current,
+        },
+      ], returning: [:id]).rows.first.first
       record ? record.update_columns(record_id: id) : SharedRecord.create!(shared_procedure:, shared_id: data["shared_id"], record_type: "Invite", record_id: id)
       true
     end

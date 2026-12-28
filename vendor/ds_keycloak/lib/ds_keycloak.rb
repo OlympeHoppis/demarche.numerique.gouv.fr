@@ -2,6 +2,7 @@
 
 require "ds_keycloak/version"
 require "ds_keycloak/configuration"
+require "ds_keycloak/profile_email_guard"
 require "ds_keycloak/engine"
 
 # Connexion Keycloak (OpenID Connect) à la place de FranceConnect et ProConnect.

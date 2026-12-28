@@ -37,12 +37,6 @@ module DsFederation
       app.middleware.use DsFederation::ReplicaGuard if DsFederation.enabled?
     end
 
-    # Adresse e-mail gérée par le fournisseur de connexion : pas de changement depuis le profil (voir ProfileEmailGuard).
-    # Indépendant du partage : s'applique même si la fédération est désactivée.
-    initializer "ds_federation.profile_email_guard" do |app|
-      app.middleware.use DsFederation::ProfileEmailGuard if DsFederation.config.profile_email_change == "blocked"
-    end
-
     # Les images de démarches et de dossiers contiennent des données personnelles :
     # elles ne doivent pas apparaître dans les journaux des requêtes.
     initializer "ds_federation.filter_parameters" do |app|
@@ -54,8 +48,7 @@ module DsFederation
       # DN programme les tâches déjà chargées (Cron::CronJob.descendants) et retire les autres de Redis : celles de la gem
       # doivent être connues même quand le code n'est pas chargé en bloc (bin/rails jobs:schedule).
       if DsFederation.enabled? && "Cron::CronJob".safe_constantize
-        Cron::DsFederationHourlyJob
-        Cron::DsFederationNightlyJob
+        %w[Cron::DsFederationHourlyJob Cron::DsFederationNightlyJob].each(&:constantize)
       end
       DsFederation::Hooks.install! if DsFederation.enabled?
       # Décisions automatiques réservées à l'instance d'origine (voir AutomaticDecisions).
@@ -68,8 +61,6 @@ module DsFederation
       DsFederation::GraphqlGuard.install! if DsFederation.enabled?
       # Carte « Partage », badges des listes, droit de partage dans le manager (voir AdminViews).
       DsFederation::AdminViews.install! if DsFederation.enabled?
-      # Indépendant du partage : s'applique même si la fédération est désactivée.
-      DsFederation::TypeChampMasking.install!
     end
 
     # Carte « Partage » : accroche du contrôleur de DN, posée une fois les routes chargées (voir AdminViews.routes_loaded!).

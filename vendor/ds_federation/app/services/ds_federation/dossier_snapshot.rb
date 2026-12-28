@@ -118,8 +118,10 @@ module DsFederation
       attestation = ::Attestation.where(dossier_id: dossier.id).order(:created_at, :id).last
       return nil if attestation.nil?
 
-      { "title" => attestation.try(:title), "created_at" => attestation.created_at.as_json,
-        "files" => Files.describe("Attestation", attestation.id, names: ["pdf"]) }
+      {
+        "title" => attestation.try(:title), "created_at" => attestation.created_at.as_json,
+        "files" => Files.describe("Attestation", attestation.id, names: ["pdf"]),
+      }
     end
 
     # Historique des décisions (table traitements), dans l'ordre chronologique.
@@ -203,7 +205,7 @@ module DsFederation
       ActiveRecord::Base.connection.select_all(
         ActiveRecord::Base.sanitize_sql([
           "SELECT champ_id, cadastre_error, cadastre_state, geo_reference_id, geometry, properties, source, uuid " \
-          "FROM geo_areas WHERE champ_id IN (?) ORDER BY id", champ_ids
+          "FROM geo_areas WHERE champ_id IN (?) ORDER BY id", champ_ids,
         ])
       ).to_a.group_by { _1["champ_id"] }.transform_values do |rows|
         rows.map { |r| r.except("champ_id").merge("geometry" => JsonbValue.parse(r["geometry"]), "properties" => JsonbValue.parse(r["properties"])) }

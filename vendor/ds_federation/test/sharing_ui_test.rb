@@ -46,10 +46,10 @@ class SharingUiTest < FederationTest
   end
 
   test "droit de partage : requis par défaut, ouvert à tous avec DS_FEDERATION_SHARING_RIGHT=everyone" do
-    refute DsFederation::SharingRight.granted?(@admin)
+    assert_not DsFederation::SharingRight.granted?(@admin)
     DsFederation::SharingRight.create!(administrateur_id: @admin.id, granted_by: "super@example.org")
     assert DsFederation::SharingRight.granted?(@admin)
-    refute DsFederation::SharingRight.granted?(nil)
+    assert_not DsFederation::SharingRight.granted?(nil)
 
     DsFederation.config.sharing_right = "everyone"
     assert DsFederation::SharingRight.granted?(Admin.new(99, "autre@example.org"))
@@ -84,7 +84,7 @@ class SharingUiTest < FederationTest
     assert_equal 4087, shared.remote_procedure_id
     assert_equal "http://b.test/admin/procedures/4087", shared.partner_admin_url
     assert_equal "http://b.test/commencer/aide-asso", shared.partner_public_url
-    refute DsFederation::ShareRequest.exists?(procedure_id: @procedure.id)
+    assert_not DsFederation::ShareRequest.exists?(procedure_id: @procedure.id)
     assert_equal :origin, DsFederation::SharingStatus.kind(@procedure.id)
     assert_equal [:post, "shared_procedures"], client.calls.first.first(2)
   end
@@ -99,7 +99,7 @@ class SharingUiTest < FederationTest
     request = DsFederation::ShareRequest.find_by!(procedure_id: @procedure.id)
     assert_match "service inconnu", request.last_error
     assert_equal :failed, DsFederation::SharingStatus.kind(@procedure.id)
-    refute DsFederation::SharedProcedure.exists?(procedure_id: @procedure.id)
+    assert_not DsFederation::SharedProcedure.exists?(procedure_id: @procedure.id)
   end
 
   test "publish_or_reopen! déclenche le partage prévu après la publication" do

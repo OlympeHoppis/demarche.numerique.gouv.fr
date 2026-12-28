@@ -22,7 +22,7 @@ module DsFederation
       return ::Dossier.none if procedure_ids.empty?
 
       ::Dossier.where(user_id: user_ids, revision_id: ::ProcedureRevision.where(procedure_id: procedure_ids).select(:id))
-               .where.not(state: "brouillon")
+        .where.not(state: "brouillon")
     end
 
     # Renvoie tout de suite les dossiers partagés concernés, avec l'ancienne adresse.

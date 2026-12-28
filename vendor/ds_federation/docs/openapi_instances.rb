@@ -119,11 +119,15 @@ module OpenapiInstances
   # Passerelle de l'instance (exemple : le chemin dépend de la publication de l'API dans WSO2), puis accès direct.
   def servers(local, conf, suffix, gateway_path)
     [
-      { "url" => "{passerelle}#{gateway_path}", "description" => "Passerelle WSO2 de l'instance #{conf[:label]}",
-        "variables" => { "passerelle" => { "default" => conf[:gateway] } } },
+      {
+        "url" => "{passerelle}#{gateway_path}", "description" => "Passerelle WSO2 de l'instance #{conf[:label]}",
+        "variables" => { "passerelle" => { "default" => conf[:gateway] } },
+      },
       { "url" => "#{local}#{suffix}", "description" => "Instance #{conf[:label]} locale, sans passerelle" },
-      { "url" => "{base}#{suffix}", "description" => "Instance #{conf[:label]}, accès direct",
-        "variables" => { "base" => { "default" => conf[:host] } } },
+      {
+        "url" => "{base}#{suffix}", "description" => "Instance #{conf[:label]}, accès direct",
+        "variables" => { "base" => { "default" => conf[:host] } },
+      },
     ]
   end
 
@@ -132,7 +136,7 @@ module OpenapiInstances
     schema["title"] = title
     type = schema["properties"]["type"]
     type["enum"] = types
-    lines = type["description"].lines.select do |line|
+    lines = type["description"].lines.filter do |line|
       PROCEDURE_IMAGE_EVENTS.any? { line.include?(_1) } ? types.include?(PROCEDURE_IMAGE_EVENTS.first) : true
     end
     type["description"] = lines.join

@@ -24,10 +24,6 @@ module DsFederation
     SERVICE_ASSIGN_PATH = "/admin/services/add_to_procedure"
     MANAGER_PATH = %r{\A/manager/procedures/([^/]+)(/.*)?\z}
     WRITE_METHODS = %w[POST PATCH PUT DELETE].freeze
-    MESSAGE = "Cette démarche est une réplique : elle se modifie uniquement sur son instance d'origine. " \
-              "Ici, l'administration est en consultation."
-    SERVICE_MESSAGE = "Ce service est celui d'une démarche partagée reçue d'une autre instance : " \
-                      "il se modifie uniquement sur l'instance d'origine de la démarche."
 
     def initialize(app)
       @app = app
@@ -40,19 +36,19 @@ module DsFederation
       procedure_id, = replica_write(request)
       if procedure_id
         log(request, "la réplique #{procedure_id}")
-        return refuse(request, MESSAGE, "/admin/procedures/#{procedure_id}")
+        return refuse(request, message(request, :procedure), "/admin/procedures/#{procedure_id}")
       end
 
       match = MANAGER_PATH.match(path_of(request))
       if match && replica?(id_of(match[1]))
         log(request, "la réplique #{id_of(match[1])} (manager)")
-        return refuse(request, MESSAGE, "/manager/procedures/#{id_of(match[1])}")
+        return refuse(request, message(request, :procedure), "/manager/procedures/#{id_of(match[1])}")
       end
 
       service_id = replica_service_write(request)
       if service_id
         log(request, "le service #{service_id} d'une réplique")
-        return refuse(request, SERVICE_MESSAGE, "/admin/services")
+        return refuse(request, message(request, :service), "/admin/services")
       end
 
       @app.call(env)
@@ -110,6 +106,17 @@ module DsFederation
 
     def allowed?(rest)
       DsFederation.config.replica_admin_allowed.any? { rest.match?(_1) }
+    end
+
+    def message(request, key) = I18n.t("ds_federation.replica_guard.#{key}", locale: locale_of(request))
+
+    # Le refus est rendu avant les contrôleurs de DN : la langue est lue comme ils le font
+    # (choix gardé en cookie, langue du compte, puis langue du navigateur).
+    def locale_of(request)
+      accepted = Rack::Utils.q_values(request.accept_language.to_s.scrub).sort_by.with_index { |(_, quality), index| [-quality, index] }
+        .map { |language, _| language.to_s.partition("-").first.downcase }
+      [request.cookies["locale"], request.get_header("warden")&.user(:user)&.locale, *accepted]
+        .filter_map { |value| I18n.available_locales.find { it.to_s == value.to_s } }.first || I18n.default_locale
     end
 
     def refuse(request, message, fallback_location)

@@ -9,6 +9,7 @@ Elle neutralise ce qui dépend d'Internet et que la configuration de DN ne perme
 | Fonction | Réglage | Par défaut |
 | --- | --- | --- |
 | Retire de l'éditeur des démarches les types de champ qui appellent Internet (Carte, SIRET, RNA, RNF, Annuaire Éducation, API Particulier, engagement juridique). Un super-admin peut en rendre un à une démarche en activant le flag Flipper `ds_offline_<type>` pour elle (ex. `ds_offline_carte`). | `DS_OFFLINE_TYPES_DE_CHAMP_MASQUES` | voir `Configuration::TYPES_DE_CHAMP_MASQUES` |
+| Retire de l'éditeur d'autres types ou catégories de champ, **même si `DS_OFFLINE_ENABLED` n'est pas à `true`** : il suffit que la gem soit installée. Même flag Flipper pour les rendre à une démarche. | `DS_OFFLINE_TYPES_DE_CHAMP_RETIRES` | `france_connect,rna,rnf,annuaire_education,epci` |
 | Ne programme jamais les tâches planifiées qui n'appellent qu'Internet (contrôle API Entreprise toutes les 2 minutes, reprises API Entreprise et cadastre, purges Brevo et Crisp). | `DS_OFFLINE_TACHES_DESACTIVEES` | voir `Configuration::TACHES_DESACTIVEES` |
 | Autorise les webhooks vers le réseau interne. DN refuse toute adresse privée ; la gem accepte les plages réglées, mais refuse toujours la boucle locale (127.0.0.0/8, ::1) et les adresses link-local (169.254.0.0/16, fe80::/10). | `DS_OFFLINE_RESEAUX_WEBHOOKS` | plages RFC 1918 et `fc00::/7` |
 | Masque le menu « La Suite » des administrateurs et instructeurs, dont le script vient d'Internet. | `DS_OFFLINE_MASQUER_LA_SUITE` | `true` |
@@ -54,3 +55,6 @@ bundle exec rspec --options vendor/ds_offline/spec/dn.rspec
 
 `spec/system/navigateur_spec.rb` se joue dans Chromium (Playwright, comme les tests `js: true` de DN) :
 `bun playwright install chromium` une fois.
+
+`spec/jobs/classement_spec.rb` échoue quand une version de DN ajoute une tâche planifiée ou un type de champ : regarder si la
+nouveauté appelle Internet, puis la classer dans `Configuration` ou dans le test.

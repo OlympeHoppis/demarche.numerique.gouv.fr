@@ -33,11 +33,9 @@ module DsFederation
 
         name = DsFederation::GraphqlGuard::MUTATIONS[self.class.name]
         Rails.logger.info("[ds_federation] mutation #{name} refusée sur la réplique #{procedure_id}")
-        { errors: [I18n.t("ds_federation.replica_read_only", default: DsFederation::GraphqlGuard::MESSAGE)] }
+        { errors: [I18n.t("ds_federation.replica_read_only")] }
       end
     end
-
-    MESSAGE = "Cette démarche est une réplique : elle se modifie uniquement sur son instance d'origine."
 
     module_function
 

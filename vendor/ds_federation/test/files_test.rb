@@ -30,8 +30,10 @@ class FilesTest < FederationTest
   end
 
   def entry(content = PDF, **overrides)
-    { "name" => "pdf", "signed_id" => "jeton", "filename" => "a.pdf", "content_type" => "application/pdf",
-      "byte_size" => content.bytesize, "checksum" => Digest::MD5.base64digest(content) }.merge(overrides.transform_keys(&:to_s))
+    {
+      "name" => "pdf", "signed_id" => "jeton", "filename" => "a.pdf", "content_type" => "application/pdf",
+      "byte_size" => content.bytesize, "checksum" => Digest::MD5.base64digest(content),
+    }.merge(overrides.transform_keys(&:to_s))
   end
 
   def with_client(client, &block)
@@ -53,7 +55,7 @@ class FilesTest < FederationTest
       assert_equal "instance-b.test", blob.reload.metadata[DsFederation::Files::ORIGIN_METADATA]
       assert_equal Digest::SHA256.hexdigest(PDF), blob.metadata["sha256"]
     end
-    assert_equal %i[content], client.calls.map(&:first)
+    assert_equal [:content], client.calls.map(&:first)
   end
 
   test "type non autorisé ou fichier trop gros : non recopié, sans appel réseau, et noté" do

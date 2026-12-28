@@ -37,17 +37,21 @@ describe "Suivi des dossiers reçus (0.19.0)" do
   def reply(**attributes)
     last = fake_partner.last_dossier_snapshot
     last.deep_dup.merge("state_id" => DsFederation::Ulid.generate, "base_state_id" => last["state_id"])
-        .tap { it["attributes"].merge!(attributes.stringify_keys) }
+      .tap { it["attributes"].merge!(attributes.stringify_keys) }
   end
 
   def message(body, **options)
-    { "shared_id" => "sm_#{SecureRandom.uuid}", "author_kind" => "usager_ou_systeme", "email" => "usager@example.org", "body" => body,
-      "created_at" => Time.current.as_json, "updated_at" => Time.current.as_json, "attachments" => [] }.merge(options.stringify_keys)
+    {
+      "shared_id" => "sm_#{SecureRandom.uuid}", "author_kind" => "usager_ou_systeme", "email" => "usager@example.org", "body" => body,
+      "created_at" => Time.current.as_json, "updated_at" => Time.current.as_json, "attachments" => [],
+    }.merge(options.stringify_keys)
   end
 
   def invite(email, **options)
-    { "shared_id" => "si_#{SecureRandom.uuid}", "email" => email, "message" => "Pouvez-vous m'aider ?", "email_sender" => "usager@example.org",
-      "created_at" => Time.current.as_json }.merge(options.stringify_keys)
+    {
+      "shared_id" => "si_#{SecureRandom.uuid}", "email" => email, "message" => "Pouvez-vous m'aider ?", "email_sender" => "usager@example.org",
+      "created_at" => Time.current.as_json,
+    }.merge(options.stringify_keys)
   end
 
   def badges(dossier) = DossierNotification.where(dossier:, instructeur:).pluck(:notification_type)
@@ -71,7 +75,7 @@ describe "Suivi des dossiers reçus (0.19.0)" do
       all_notifications!(replica)
       snapshot = partner_dossier_snapshot(create(:dossier, :en_construction, :with_individual, :with_populated_champs, procedure:))
 
-      expect {
+      expect do
         deliver_emails do
           receive!(snapshot, shared:, event: "dossier.application_submitted")
           copy = Dossier.joins(:revision).find_by!(procedure_revisions: { procedure_id: replica.id })
@@ -82,8 +86,12 @@ describe "Suivi des dossiers reçus (0.19.0)" do
           snapshot["attributes"].merge!("last_champ_updated_at" => later, "last_champ_private_updated_at" => later)
           snapshot["commentaires"] = [message("Bonjour"), correction]
           snapshot["corrections"] = [{ "commentaire_shared_id" => correction["shared_id"], "reason" => "incorrect", "created_at" => later }]
-          snapshot["avis"] = [{ "shared_id" => "sa_1", "expert_email" => "expert@example.org", "claimant_type" => "Instructeur", "claimant_email" => instructeur.email,
-                                "confidentiel" => false, "created_at" => later, "updated_at" => later, "files" => [] }]
+          snapshot["avis"] = [
+            {
+              "shared_id" => "sa_1", "expert_email" => "expert@example.org", "claimant_type" => "Instructeur", "claimant_email" => instructeur.email,
+                                            "confidentiel" => false, "created_at" => later, "updated_at" => later, "files" => [],
+            },
+          ]
           receive!(snapshot, shared:)
           expect(badges(copy)).to match_array(%w[dossier_depose dossier_modifie message annotation_instructeur attente_correction attente_avis])
 
@@ -96,7 +104,7 @@ describe "Suivi des dossiers reçus (0.19.0)" do
           receive!(snapshot, shared:)
           expect(badges(copy)).to eq(["avis_externe"])
         end
-      }.not_to change { emails.size }
+      end.not_to change { emails.size }
     end
 
     scenario "un message de l'instructeur lui-même ne le prévient pas" do
@@ -120,11 +128,29 @@ describe "Suivi des dossiers reçus (0.19.0)" do
     replica, shared = create_replica_from_partner!(procedure)
     snapshot = partner_dossier_snapshot(create(:dossier, :en_construction, :with_individual, :with_populated_champs, procedure:))
     snapshot["champs"].find { !it["private"] }["value"] = "Quetzalcoatl"
+    # Le délai entre deux indexations est retenu dans Redis, que les lancements des tests se partagent.
+    allow_any_instance_of(Dossier).to receive(:debounce_index_search_terms_flag).and_return(double(marked?: false, mark: true))
     receive!(snapshot, shared:)
     perform_enqueued_jobs(only: DossierIndexSearchTermsJob)
 
     copy = Dossier.joins(:revision).find_by!(procedure_revisions: { procedure_id: replica.id })
     expect(DossierSearchService.matching_dossiers(Dossier.where(id: copy.id), "Quetzalcoatl")).to eq([copy.id])
+  end
+
+  scenario "champ SIRET : l'établissement est gardé, puis remplacé sans laisser d'orphelin" do
+    procedure.draft_revision.add_type_de_champ(type_champ: :siret, libelle: "Siret")
+    procedure.publish_revision!(administrateur)
+    dossier = share!
+    champ = -> { dossier.reload.champ_data.find_by!(type: "Champs::SiretChamp") }
+    first = champ.call.etablissement || create(:etablissement, siret: "44011762001530").tap { champ.call.update!(etablissement: it, value: it.siret) }
+    send!(dossier)
+    2.times { receive!(reply); DsFederation::Publisher.dossier_changed(dossier, "updated", force: true); deliver_to_partner(procedure) }
+    expect(champ.call.etablissement_id).to eq(first.id)
+
+    changed = reply.tap { |s| s["champs"].find { it["type"] == "Champs::SiretChamp" }["etablissement"]["siret"] = "13002526500013" }
+    receive!(changed)
+    expect(champ.call.etablissement.siret).to eq("13002526500013")
+    expect(Etablissement.where(id: first.id)).to be_empty
   end
 
   context "invités" do

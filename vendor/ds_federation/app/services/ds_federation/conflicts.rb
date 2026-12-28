@@ -41,7 +41,8 @@ module DsFederation
       if record.shared_procedure.origin_here?
         core = core_digest(snapshot)
         compatible = previous && vector["core"] == core ? (Array(vector["compatible"]) + [previous]).uniq.last(MAX_COMPATIBLE) : []
-        changes.merge!("core" => core, "compatible" => compatible)
+        changes["core"] = core
+        changes["compatible"] = compatible
       elsif !vector.key?("local_base")
         # Dernier état commun, avant les modifications faites ici et pas encore reprises par l'origine.
         changes["local_base"] = previous
@@ -123,7 +124,7 @@ module DsFederation
     # Dossiers d'une démarche dont une modification a été écartée, du plus récent au plus ancien.
     def recent(shared_procedure, limit)
       SharedRecord.where(shared_procedure:, record_type: "Dossier").where("version_vector ->> 'last_conflict_at' IS NOT NULL")
-                  .order(Arel.sql("version_vector ->> 'last_conflict_at' DESC")).limit(limit)
+        .order(Arel.sql("version_vector ->> 'last_conflict_at' DESC")).limit(limit)
     end
 
     def decision?(snapshot, dossier)

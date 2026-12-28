@@ -12,10 +12,10 @@ module DsFederation
     module_function
 
     def share!(procedure, partner)
-      raise Failure, "cette démarche est déjà partagée" if SharedProcedure.exists?(procedure_id: procedure.id)
-      raise Failure, "l'instance #{partner.identifier} n'est pas approuvée" unless partner.active?
+      raise Failure, I18n.t("ds_federation.sharing.already_shared") if SharedProcedure.exists?(procedure_id: procedure.id)
+      raise Failure, I18n.t("ds_federation.sharing.not_approved", partner: partner.identifier) unless partner.active?
       if procedure.respond_to?(:dossiers) && procedure.dossiers.where.not(state: "brouillon").exists?
-        raise Failure, "des dossiers ont déjà été déposés : le partage d'une démarche en cours n'est pas pris en charge"
+        raise Failure, I18n.t("ds_federation.sharing.has_applications")
       end
 
       shared = SharedProcedure.new(procedure_id: procedure.id, partner_instance: partner)
@@ -27,7 +27,7 @@ module DsFederation
       })
       unless [200, 201].include?(response.status)
         detail = response.json["detail"] || response.json["error"] || "HTTP #{response.status}"
-        raise Failure, "l'instance #{partner.identifier} a refusé la réplique : #{detail}"
+        raise Failure, I18n.t("ds_federation.sharing.refused", partner: partner.identifier, detail:)
       end
 
       shared.remote_procedure_id = response.json["procedure_id"] if shared.has_attribute?(:remote_procedure_id)
@@ -42,9 +42,9 @@ module DsFederation
 
     # Bouton on/off d'une démarche pas encore publiée.
     def request!(procedure, partner, requested_by: nil)
-      raise Failure, "cette démarche est déjà partagée" if SharedProcedure.exists?(procedure_id: procedure.id)
-      raise Failure, "cette démarche est déjà publiée" unless never_published?(procedure)
-      raise Failure, "l'instance #{partner.identifier} n'est pas approuvée" unless partner.active?
+      raise Failure, I18n.t("ds_federation.sharing.already_shared") if SharedProcedure.exists?(procedure_id: procedure.id)
+      raise Failure, I18n.t("ds_federation.sharing.already_published") unless never_published?(procedure)
+      raise Failure, I18n.t("ds_federation.sharing.not_approved", partner: partner.identifier) unless partner.active?
 
       request = ShareRequest.find_or_initialize_by(procedure_id: procedure.id)
       request.update!(partner_instance: partner, requested_by: requested_by, last_error: nil)
@@ -52,7 +52,7 @@ module DsFederation
     end
 
     def cancel_request!(procedure)
-      raise Failure, "la démarche est publiée : son partage ne peut plus être désactivé" unless never_published?(procedure)
+      raise Failure, I18n.t("ds_federation.sharing.cannot_cancel") unless never_published?(procedure)
 
       ShareRequest.where(procedure_id: procedure.id).delete_all
     end

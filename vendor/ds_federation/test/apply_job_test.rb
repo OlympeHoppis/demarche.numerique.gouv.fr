@@ -19,13 +19,13 @@ class ApplyJobTest < FederationTest
 
   test "événements appliqués dans l'ordre" do
     seen = []
-    with_applier(->(event) { seen << event.sequence }) { DsFederation::ApplyJob.perform_now(@shared.id) }
+    with_applier(-> (event) { seen << event.sequence }) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal [1, 2], seen
     assert_equal %w[applied applied], @shared.inbox_events.order(:sequence).pluck(:status)
   end
 
   test "panne passagère : l'événement reste à appliquer et un nouvel essai est programmé" do
-    with_applier(->(_) { raise DsFederation::Client::Failure.new("injoignable") }) { DsFederation::ApplyJob.perform_now(@shared.id) }
+    with_applier(-> (_) { raise DsFederation::Client::Failure.new("injoignable") }) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal %w[received received], @shared.inbox_events.order(:sequence).pluck(:status)
     assert_match(/nouvel essai/, @shared.inbox_events.find_by(sequence: 1).rejection_reason)
     assert_enqueued_jobs 1, only: DsFederation::ApplyJob
@@ -46,7 +46,7 @@ class ApplyJobTest < FederationTest
 
   test "erreur définitive : seul l'objet concerné est touché" do
     receive(:d1, :d2)
-    with_applier(->(e) { raise ArgumentError, "image invalide" if e.sequence == 3 }) { DsFederation::ApplyJob.perform_now(@shared.id) }
+    with_applier(-> (e) { raise ArgumentError, "image invalide" if e.sequence == 3 }) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal %w[rejected applied], statuses
     assert_enqueued_jobs 0, only: DsFederation::ApplyJob
   end
@@ -54,20 +54,20 @@ class ApplyJobTest < FederationTest
   test "l'image suivante du même dossier remplace celle qui a été refusée" do
     receive(:d1, :d1)
     seen = []
-    with_applier(->(e) { seen << e.sequence; raise ArgumentError if e.sequence == 3 }) { DsFederation::ApplyJob.perform_now(@shared.id) }
+    with_applier(-> (e) { seen << e.sequence; raise ArgumentError if e.sequence == 3 }) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal [1, 2, 3, 4], seen
     assert_equal %w[applied applied], statuses
   end
 
   test "l'image suivante échoue aussi : les deux restent refusées" do
     receive(:d1, :d1)
-    with_applier(->(e) { raise ArgumentError if e.sequence > 2 }) { DsFederation::ApplyJob.perform_now(@shared.id) }
+    with_applier(-> (e) { raise ArgumentError if e.sequence > 2 }) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal %w[rejected rejected], statuses
   end
 
   test "image de démarche refusée : les dossiers suivants attendent, puis passent avec l'image suivante" do
     receive(:d1, :procedure, :d2)
-    applier = ->(e) { raise ArgumentError if e.sequence == 4 }
+    applier = -> (e) { raise ArgumentError if e.sequence == 4 }
     with_applier(applier) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal %w[applied rejected received], statuses
     assert_enqueued_jobs 0, only: DsFederation::ApplyJob
@@ -79,21 +79,21 @@ class ApplyJobTest < FederationTest
 
   test "panne passagère sur un dossier : les autres continuent, la suite du même dossier attend" do
     receive(:d1, :d2, :d1)
-    applier = ->(e) { raise DsFederation::Client::Failure.new("injoignable") if e.sequence == 3 }
+    applier = -> (e) { raise DsFederation::Client::Failure.new("injoignable") if e.sequence == 3 }
     with_applier(applier) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal %w[received applied received], statuses
     assert_enqueued_jobs 1, only: DsFederation::ApplyJob
   end
 
   test "tâche horaire : pas de nouvelle série d'essais" do
-    with_applier(->(_) { raise DsFederation::Client::Failure.new("injoignable") }) { DsFederation::ApplyJob.perform_now(@shared.id, once: true) }
+    with_applier(-> (_) { raise DsFederation::Client::Failure.new("injoignable") }) { DsFederation::ApplyJob.perform_now(@shared.id, once: true) }
     assert_enqueued_jobs 0, only: DsFederation::ApplyJob
   end
 
   test "instance partenaire injoignable : on s'arrête après trois échecs de suite" do
     receive(:d1, :d2, :d3)
     seen = []
-    with_applier(->(e) { seen << e.sequence; raise DsFederation::Client::Failure.new("injoignable") }) { DsFederation::ApplyJob.perform_now(@shared.id) }
+    with_applier(-> (e) { seen << e.sequence; raise DsFederation::Client::Failure.new("injoignable") }) { DsFederation::ApplyJob.perform_now(@shared.id) }
     assert_equal [1, 2, 3], seen
   end
 

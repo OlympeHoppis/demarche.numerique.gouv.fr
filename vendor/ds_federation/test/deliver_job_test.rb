@@ -34,7 +34,7 @@ class DeliverJobTest < FederationTest
   end
 
   def accept_all
-    ->(events, _) { [200, { "results" => events.map { { "event_id" => _1["event_id"], "status" => "accepted" } } }] }
+    -> (events, _) { [200, { "results" => events.map { { "event_id" => _1["event_id"], "status" => "accepted" } } }] }
   end
 
   test "envoi groupé et marquage des événements livrés" do

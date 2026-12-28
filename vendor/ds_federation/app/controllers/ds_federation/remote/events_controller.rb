@@ -25,7 +25,7 @@ module DsFederation
           return render json: { error: "bad_request", detail: "events doit être une liste d'objets" }, status: :bad_request
         end
         if events.size > DsFederation.config.max_batch_size
-          return render json: { error: "batch_too_large", max: DsFederation.config.max_batch_size }, status: :payload_too_large
+          return render json: { error: "batch_too_large", max: DsFederation.config.max_batch_size }, status: :content_too_large
         end
 
         result = Receiver.new(shared_procedure: @shared_procedure, origin: current_instance)

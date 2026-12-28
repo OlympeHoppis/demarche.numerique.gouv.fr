@@ -203,4 +203,8 @@ end
 
 RSpec.configure do |config|
   config.include DsFederationSpecHelpers
+
+  # Capybara ne remet à zéro que les sessions où « visit » a été appelé : après un page.driver.submit seul,
+  # l'adresse précédente et les en-têtes passeraient au scénario suivant.
+  config.after(type: :system) { page.driver.reset! if page.driver.is_a?(Capybara::RackTest::Driver) }
 end

@@ -22,7 +22,7 @@ module DsFederation
         render json: description(shared), status: :created
       rescue Error, ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
         Rails.logger.warn("[ds_federation] réplique refusée : #{e.class} #{e.message}")
-        render json: { error: "unprocessable", detail: e.message }, status: :unprocessable_entity
+        render json: { error: "unprocessable", detail: e.message }, status: :unprocessable_content
       end
 
       # Numéro et adresse de la démarche ici, pour la page « Partage » de l'instance partenaire.
