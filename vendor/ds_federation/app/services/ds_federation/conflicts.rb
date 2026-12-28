@@ -35,7 +35,7 @@ module DsFederation
       vector = record.version_vector.to_h
       previous = vector["state"]
       state = Ulid.generate
-      changes = { "sent_digest" => digest, "state" => state }
+      changes = { "sent_digest" => digest, "state" => state, "fingerprint" => Fingerprint.of(snapshot) }
 
       if record.shared_procedure.origin_here?
         core = core_digest(snapshot)
@@ -77,9 +77,9 @@ module DsFederation
     def applied!(record, snapshot, dossier)
       vector = record.version_vector.to_h.except("sent_digest", "local_base", "compatible", "core")
       vector["state"] = snapshot["state_id"] if snapshot["state_id"]
-      if record.shared_procedure.origin_here?
-        vector["core"] = core_digest(DossierSnapshot.build(dossier.reload, record.shared_id, shared_procedure: record.shared_procedure))
-      end
+      local = DossierSnapshot.build(dossier.reload, record.shared_id, shared_procedure: record.shared_procedure)
+      vector["fingerprint"] = Fingerprint.of(local)
+      vector["core"] = core_digest(local) if record.shared_procedure.origin_here?
       record.update_columns(version_vector: vector, updated_at: Time.current)
     end
 

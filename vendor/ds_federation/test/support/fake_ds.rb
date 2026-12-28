@@ -201,3 +201,15 @@ module Attachment
     def content_types_with_extensions(types) = (types + self.class.extensions_for(types).map { ".#{_1}" }).join(", ")
   end
 end
+
+# Classes de base de DN dont héritent les tâches planifiées et le courriel d'alerte de la gem (jouées dans les tests système).
+module Cron
+  class CronJob < ActiveJob::Base
+    class_attribute :schedule_expression
+
+    def self.schedulable? = true
+  end
+end
+
+class ApplicationMailer
+end

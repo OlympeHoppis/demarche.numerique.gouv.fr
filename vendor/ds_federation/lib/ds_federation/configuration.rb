@@ -17,7 +17,8 @@ module DsFederation
     attr_accessor :enabled, :instance_id, :api_url, :private_key_pem,
       :mount_path, :file_mount_path, :queue_name, :admin_parent_controller, :token_ttl, :clock_skew, :max_batch_size, :http_timeout,
       :hidden_type_champs, :max_batch_bytes, :allow_http, :replica_admin_allowed, :upload_policy, :replica_graphql_allowed, :profile_email_change,
-      :sharing_right, :manager_parent_controller, :files_url, :wso2_token_url, :wso2_basic
+      :sharing_right, :manager_parent_controller, :files_url, :wso2_token_url, :wso2_basic,
+      :purge_days, :alert_emails, :alert_delay
 
     def initialize
       @enabled = ENV.fetch("DS_FEDERATION_ENABLED", "false") == "true"
@@ -66,6 +67,12 @@ module DsFederation
       @sharing_right = ENV.fetch("DS_FEDERATION_SHARING_RIGHT", "required")
       # Contrôleur dont hérite l'action du manager qui donne ou retire ce droit (authentification du super-admin).
       @manager_parent_controller = ENV.fetch("DS_FEDERATION_MANAGER_PARENT_CONTROLLER", "Manager::ApplicationController")
+      # Journaux d'échange (dossiers complets) supprimés après ce nombre de jours par la tâche nocturne ; 0 : jamais.
+      @purge_days = ENV.fetch("DS_FEDERATION_PURGE_DAYS", 90).to_i
+      # Destinataires des alertes, séparés par des virgules. Vide : tous les super-admins ; « none » : aucun courriel.
+      @alert_emails = ENV["DS_FEDERATION_ALERT_EMAILS"].to_s.strip
+      # Attente, en heures, au bout de laquelle un envoi ou une réception est signalé.
+      @alert_delay = ENV.fetch("DS_FEDERATION_ALERT_DELAY_HOURS", 2).to_i.clamp(1..).hours
       @replica_graphql_allowed = ENV.fetch("DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED", "").split(",").map(&:strip).reject(&:empty?)
     end
 

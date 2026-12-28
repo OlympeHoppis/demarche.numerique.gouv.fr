@@ -24,6 +24,10 @@ module DsFederation
       when /\Adossier\./
         snapshot = body.dig("payload", "snapshot") || raise(Rejected, "image de dossier absente")
         DossierImporter.apply!(shared_procedure: inbox_event.shared_procedure, origin: inbox_event.origin_instance, snapshot: snapshot)
+      when "sync.report" then Reconciliation.compare!(inbox_event.shared_procedure, body)
+      when "sync.request" then Reconciliation.answer!(inbox_event.shared_procedure, body["payload"].to_h)
+      when "sync.skipped"
+        # événement écarté à la main sur l'autre instance : seul son numéro compte
       when /\Atest\./
         # événements de test du socle : rien à appliquer
       else

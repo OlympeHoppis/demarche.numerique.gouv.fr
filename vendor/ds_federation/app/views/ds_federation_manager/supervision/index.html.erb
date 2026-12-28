@@ -1,0 +1,117 @@
+<% content_for(:title) { "Démarches partagées" } %>
+<% action = ->(label, operation, id, confirm = nil) {
+     button_to(label, ds_federation_supervision_path, params: { operation:, id: }, class: "button button--alt",
+               form: confirm ? { data: { turbo_confirm: confirm } } : {})
+   } %>
+
+<header class="main-content__header">
+  <h1 class="main-content__page-title"><%= content_for(:title) %></h1>
+</header>
+
+<section class="main-content__body">
+  <% if @rows.empty? %>
+    <p>Aucune démarche n'est partagée.</p>
+  <% else %>
+    <p><strong><%= @rows.count { !it.ok? } %> sur <%= @rows.size %></strong> à vérifier.</p>
+    <table>
+      <caption>État de chaque démarche partagée</caption>
+      <thead>
+        <tr><th scope="col">Démarche</th><th scope="col">Partenaire</th><th scope="col">Rôle ici</th><th scope="col">État</th><th scope="col">Actions</th></tr>
+      </thead>
+      <tbody>
+        <% @rows.each do |row| %>
+          <tr>
+            <td><%= link_to "№ #{row.shared.procedure_id}", manager_procedure_path(row.shared.procedure_id) %></td>
+            <td><%= row.shared.partner_instance.identifier %></td>
+            <td><%= row.shared.origin_here? ? "Origine" : "Réplique" %></td>
+            <td>
+              <% if row.ok? %>
+                Synchronisée
+              <% else %>
+                <ul>
+                  <% row.problems.each do |kind, count| %><li><%= count %> <%= DsFederation::Supervision::LABELS[kind] %></li><% end %>
+                </ul>
+              <% end %>
+            </td>
+            <td>
+              <% unless row.ok? %><%= action.("Réessayer", "retry", row.shared.id) %><% end %>
+              <%= action.("Comparer", "reconcile", row.shared.id) %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+
+<% if @rejected.any? %>
+  <section class="main-content__body">
+    <h2>Événements reçus et refusés ici</h2>
+    <p>Seul le dossier concerné est arrêté. S'il s'agit de l'image de la démarche, les dossiers arrivés après elle attendent aussi. L'image suivante du même objet remplace automatiquement celle qui a été refusée.</p>
+    <table>
+      <thead>
+        <tr><th scope="col">Démarche</th><th scope="col">N°</th><th scope="col">Type</th><th scope="col">Dossier ici</th><th scope="col">Motif</th><th scope="col">Actions</th></tr>
+      </thead>
+      <tbody>
+        <% @rejected.each do |event| %>
+          <tr>
+            <td>№ <%= event.shared_procedure.procedure_id %></td>
+            <td><%= event.sequence %></td>
+            <td><%= event.event_type %></td>
+            <td><%= (id = event.dossier_shared_id) && DsFederation::SharedRecord.find_by(shared_id: id)&.record_id || "aucun" %></td>
+            <td><%= event.rejection_reason %></td>
+            <td>
+              <% if event.dossier_shared_id || event.procedure_image? %><%= action.("Redemander", "refresh", event.id) %><% end %>
+              <%= action.("Écarter", "ignore_received", event.id, "Écarter cet événement ? Son contenu ne sera jamais appliqué ici.") %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+<% end %>
+
+<% if @failed.any? %>
+  <section class="main-content__body">
+    <h2>Envois refusés par l'instance partenaire</h2>
+    <p>Les envois suivants de la même démarche attendent.</p>
+    <table>
+      <thead><tr><th scope="col">Démarche</th><th scope="col">N°</th><th scope="col">Type</th><th scope="col">Motif</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        <% @failed.each do |event| %>
+          <tr>
+            <td>№ <%= event.shared_procedure.procedure_id %></td>
+            <td><%= event.sequence %></td>
+            <td><%= event.event_type %></td>
+            <td><%= event.last_error %></td>
+            <td><%= action.("Écarter", "ignore_sent", event.id, "Écarter cet envoi ? L'instance partenaire ne recevra pas cette modification, et une réplique reprendra ensuite la version de l'origine.") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+<% end %>
+
+<% if @unsent.any? %>
+  <section class="main-content__body">
+    <h2>Images impossibles à construire</h2>
+    <p>L'envoi est réessayé toutes les heures.</p>
+    <ul>
+      <% @unsent.each do |failure| %>
+        <li>Démarche № <%= failure.shared_procedure.procedure_id %>, <%= failure.record_type == "Dossier" ? "dossier № #{failure.record_id}" : "paramétrage" %>, <%= failure.attempts %> essai(s) : <%= failure.last_error %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<% if @gaps.any? %>
+  <section class="main-content__body">
+    <h2>Dossiers différents d'une instance à l'autre</h2>
+    <p>L'écart est resté après un renvoi. Comparez ces dossiers sur les deux instances.</p>
+    <ul>
+      <% @gaps.each do |record| %>
+        <li>Démarche № <%= record.shared_procedure.procedure_id %>, dossier № <%= record.record_id %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

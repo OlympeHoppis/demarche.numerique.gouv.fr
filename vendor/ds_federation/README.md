@@ -3,12 +3,12 @@
 Gem Rails (engine) qui ajoute à Démarches Numériques les **démarches partagées** entre deux instances,
 sans modifier le code de l'application. Spécification : voir le document « Démarches partagées entre instances ».
 
-**Version 0.17.0** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
+**Version 0.18.0** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 Une description par rôle, versionnée par la version du protocole et tirée de celle-ci par `rake openapi:instances` :
-[instance A, origine](docs/openapi-instance-a-1.5.yaml) et [instance B, réplique](docs/openapi-instance-b-1.5.yaml)
-(protocole 1.5, gem 0.15.1 et suivantes). Les versions précédentes restent dans `docs/` (1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
+[instance A, origine](docs/openapi-instance-a-1.6.yaml) et [instance B, réplique](docs/openapi-instance-b-1.6.yaml)
+(protocole 1.6, gem 0.18.0 et suivantes). Les versions précédentes restent dans `docs/` (1.5 : gem 0.15.1 à 0.17.0, 1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
 
 - Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
 - Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
@@ -102,7 +102,8 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 - Seuls les champs validés (flux `main`) sont recopiés ; une modification en cours non soumise reste locale.
 - Les pièces jointes sont récupérées sur l'instance d'origine (`GET /api/files/:jeton`, contenu seul, décrit par l'annonce de
   l'image), vérifiées par leur taille, leurs empreintes et leur type, et réutilisées si elles n'ont pas changé.
-- Un événement refusé suspend la démarche ; après correction : `bin/rails 'ds_federation:retry[<shared_id>]'`.
+- Un événement refusé ne retient que son dossier (0.18.0), et l'image suivante du même dossier le remplace ;
+  nouvel essai à la main : `bin/rails 'ds_federation:retry[<shared_id>]'` ou le manager.
 - Messagerie : chaque message reçoit un identifiant partagé ; l'instance réceptrice ajoute les messages
   inconnus et met à jour les autres, sans e-mail. Un instructeur inconnu de l'instance réceptrice y est
   créé (compte sans mot de passe utilisable) pour que son message reste attribué à l'administration.
@@ -164,8 +165,8 @@ Limites :
 - un dossier modifié au même moment sur les deux instances : la version de l'instance d'origine l'emporte (0.7.0) ;
   les nouveaux messages et avis de la réplique sont gardés, ses autres changements sont perdus.
 
-En cas d'erreur, la page « Partage » affiche les événements refusés. Un événement refusé suspend
-l'application des suivants pour cette démarche.
+En cas d'erreur, la page « Partage » affiche les événements refusés. Les autres dossiers continuent, sauf
+si l'événement refusé est l'image de la démarche : les dossiers arrivés après elle attendent alors l'image suivante.
 
 ## Ce que la gem change dans Démarches Numériques
 
@@ -191,6 +192,9 @@ Variables facultatives (0.6.0) :
 | `DS_FEDERATION_MAX_BATCH_BYTES` | `5242880` (5 Mo) | Taille maximale d'un envoi d'événements |
 | `DS_FEDERATION_ALLOW_HTTP` | `false` | Autorise l'appairage en `http://` en production (essais seulement) |
 | `DS_FEDERATION_UPLOAD_POLICY` | `shared` | Règles des fichiers appliquées aux dépôts dans l'interface pour les démarches partagées ; `off` = désactivé |
+| `DS_FEDERATION_PURGE_DAYS` | `90` | Âge, en jours, des journaux d'échange supprimés chaque nuit ; `0` = jamais |
+| `DS_FEDERATION_ALERT_EMAILS` | (vide) | Destinataires des alertes, séparés par des virgules ; vide = tous les super-admins, `none` = aucun courriel |
+| `DS_FEDERATION_ALERT_DELAY_HOURS` | `2` | Attente, en heures, au bout de laquelle un envoi ou une réception est signalé |
 | `DS_FEDERATION_PROFILE_EMAIL_CHANGE` | `blocked` | Changement d'adresse e-mail depuis le profil DN refusé (adresse gérée par Keycloak) ; `allowed` pour le permettre. Actif même fédération désactivée |
 | `DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED` | (vide) | Mutations GraphQL de démarche encore permises sur une réplique (noms séparés par des virgules, par ex. `webhookCreer`) |
 | `DS_FEDERATION_REPLICA_ADMIN_ALLOWED` | instructeurs, experts, exports | Écritures permises sur une réplique (expressions régulières sur le chemin après `/admin/procedures/<id>`, séparées par des virgules ; `none` = aucune) |
@@ -209,19 +213,24 @@ bin/rails "ds_federation:resync_dossiers[sp_...]"   # pour chaque démarche part
 - **Serveur web** : les envois d'événements contiennent des images de dossiers. Sur chaque instance, autoriser des corps
   d'au moins 5 Mo sur `/api/federation` (nginx : `client_max_body_size 10m;` dans le bloc concerné). Si le serveur répond
   quand même 413, l'émetteur renvoie les événements un par un.
-- **Tâches planifiées** (cron, par exemple) :
-
-```bash
-# Toutes les heures : relance les envois et applications en attente (après une longue panne du partenaire)
-bin/rails ds_federation:deliver_pending
-# Chaque nuit : supprime les événements envoyés/appliqués depuis plus de 90 jours
-bin/rails 'ds_federation:purge[90]'
-```
-
+- **Tâches planifiées** (0.18.0) : la gem ajoute deux tâches à celles de DN. Rien à mettre dans une crontab, mais
+  `bin/rails jobs:schedule` doit être lancé après la mise à jour, comme pour les tâches de DN.
+  - Toutes les heures (`Cron::DsFederationHourlyJob`) : relance ce qui attend, puis alerte.
+  - Chaque nuit à 3 h 40 (`Cron::DsFederationNightlyJob`) : compare les deux instances et supprime les journaux
+    d'échange de plus de 90 jours (`DS_FEDERATION_PURGE_DAYS`), qui contiennent des dossiers complets.
+- **Comparaison nocturne** (0.18.0) : chaque instance envoie d'abord les changements qui ne seraient jamais partis, puis
+  un relevé (identifiant partagé et empreinte de chaque dossier). L'autre redemande les dossiers absents ; pour un dossier
+  différent, la réplique redemande l'image de l'origine. Un écart qui reste après ce renvoi est signalé. À la demande :
+  `bin/rails 'ds_federation:reconcile[<shared_id>]'`.
+- **Supervision** (0.18.0) : page « Démarches partagées » du manager (`/manager/demarches_partagees`), pour réessayer,
+  comparer, redemander une image ou écarter un événement refusé.
+- **Alertes** (0.18.0) : un courriel dès qu'un problème apparaît, puis un par jour tant qu'il en reste, à tous les
+  super-admins ou à `DS_FEDERATION_ALERT_EMAILS`. Il ne contient que des numéros de démarche et des nombres.
+- Une image impossible à construire est notée et refaite une minute plus tard, puis toutes les heures (0.18.0).
 - `bin/rails ds_federation:status` affiche aussi le nombre d'événements en attente, en échec et refusés.
 - Panne passagère à la réception (instance d'origine injoignable pendant le téléchargement d'une pièce jointe) :
   l'événement reste en attente et l'application reprend seule, avec des délais croissants (environ une semaine).
-  Une erreur définitive suspend toujours la démarche jusqu'à `ds_federation:retry`.
+  Seul le dossier concerné attend.
 
 ## Installation
 
@@ -360,7 +369,9 @@ Parcours couverts (46 scénarios, 10 fichiers) :
 - `decisions_et_suivi_spec.rb` : acceptation, refus, classement sans suite, annotation privée, demande de correction,
   archivage et corbeille ; décision de B affichée à l'usager de A sans second e-mail ;
 - `revisions_et_erreurs_spec.rb` : nouvelle version publiée dans les deux sens, événement refusé affiché sur la page
-  « Partage » et suite de la synchronisation suspendue ;
+  « Partage » sans arrêter les autres ;
+- `exploitation_spec.rb` : pannes isolées par dossier, envois refaits, comparaison nocturne, supervision, alertes et tâches
+  planifiées (0.18.0) ;
 - `fiabilite_spec.rb` : un scénario par défaut corrigé en 0.17.0 (titres d'identité, images réécrites, 401, décisions
   automatiques, conflit avec une décision, dossier supprimé, contournement du verrou, changement de clé) ;
 - `couverture_colonnes_spec.rb` : chaque colonne de DN est recopiée ou écartée pour une raison écrite. Il échoue quand une
@@ -413,10 +424,13 @@ de JavaScript.
 | `app/services/ds_federation/receiver.rb` | Réception idempotente et ordonnée |
 | `app/jobs/ds_federation/deliver_job.rb` | Envoi par lots, reprise, verrou par démarche |
 | `app/controllers/ds_federation/remote/` | API REST |
-| `lib/tasks/ds_federation_tasks.rake` | Tâches `keys:generate`, `status`, `instances:*`, `retry`, `resync_dossiers`, `deliver_pending`, `purge` |
+| `lib/tasks/ds_federation_tasks.rake` | Tâches `keys:generate`, `status`, `instances:*`, `retry`, `resync_dossiers`, `reconcile`, `deliver_pending`, `purge` |
 | `app/services/ds_federation/accounts.rb` | Comptes rapprochés par e-mail (usagers, instructeurs, experts, administrateurs) |
 | `app/services/ds_federation/jsonb_value.rb` | Lecture des colonnes JSON brutes, forme stable et empreinte des images |
 | `app/services/ds_federation/maintenance.rb` | Relance des files et purge des journaux |
+| `app/services/ds_federation/reconciliation.rb`, `fingerprint.rb` | Comparaison nocturne et empreinte d'un dossier commune aux deux instances |
+| `app/services/ds_federation/supervision.rb`, `alerts.rb` | Problèmes par démarche, actions du manager, courriel d'alerte |
+| `app/models/ds_federation/failed_publication.rb` | Images à refaire |
 | `app/services/ds_federation/conflicts.rb` | Conflits sur un dossier : la version de l'origine l'emporte |
 | `lib/ds_federation/replica_guard.rb` | Réplique en consultation (refus des écritures d'administration) |
 | `lib/ds_federation/advisory_lock.rb` | Verrou PostgreSQL par démarche (envoi, application) |

@@ -1,77 +1,117 @@
 # frozen_string_literal: true
 
 module DsFederation
-  # Applique dans l'ordre les événements reçus d'une démarche partagée.
-  # - Panne passagère (instance d'origine injoignable pour télécharger une pièce jointe…) :
-  #   l'événement reste « received » et le job est relancé plus tard, avec un délai croissant.
-  # - Autre erreur : l'événement est marqué « rejected » et bloque les suivants de la même démarche,
-  #   pour ne jamais appliquer un événement avant celui qui le précède (reprise : rake ds_federation:retry).
+  # Applique les événements reçus d'une démarche partagée, dans l'ordre pour un même objet (dossier, démarche).
+  # - Panne passagère (instance d'origine injoignable pour télécharger une pièce jointe…) : l'événement reste
+  #   « received », les suivants du même objet attendent, et le job est relancé plus tard avec un délai croissant.
+  # - Autre erreur : l'événement est marqué « rejected ». Seul son objet est touché ; les autres dossiers continuent.
+  #   Chaque image étant complète, l'image suivante du même objet remplace celle qui a été refusée.
+  # - Une image de démarche refusée retient les dossiers arrivés après elle : leur formulaire peut en dépendre.
   class ApplyJob < ::ActiveJob::Base
     queue_as { DsFederation.config.queue_name }
 
     LOCK_NAMESPACE = 0x0d5e
     BATCH = 50
     TRANSIENT_ATTEMPTS = 20 # environ une semaine d'essais
+    # Pannes passagères de suite au bout desquelles l'instance partenaire est jugée injoignable : inutile de tout essayer.
+    TRANSIENT_IN_A_ROW = 3
+    RETRY_NOTE = "nouvel essai prévu"
 
     class Transient < Error; end
 
+    # Essais épuisés : les événements encore en panne sont refusés, sauf ceux arrivés depuis peu (ils ont leurs propres essais).
     retry_on Transient, wait: :polynomially_longer, attempts: TRANSIENT_ATTEMPTS do |job, error|
-      # Essais épuisés : l'événement en tête de file est refusé (il bloque la suite, visible sur la page Partage).
-      event = InboxEvent.where(shared_procedure_id: job.arguments.first, status: "received").order(:origin_instance_id, :sequence).first
-      event&.update_columns(status: "rejected", rejection_reason: "abandon après #{TRANSIENT_ATTEMPTS} essais : #{error.message}".first(2000))
+      id = job.arguments.first
+      InboxEvent.where(shared_procedure_id: id, status: "received").where("rejection_reason LIKE ?", "#{RETRY_NOTE}%")
+                .where(created_at: ..1.day.ago)
+                .update_all(status: "rejected", rejection_reason: "abandon après #{TRANSIENT_ATTEMPTS} essais : #{error.message}".first(2000))
+      perform_later(id, once: true)
     end
 
     def self.enqueue_after_commit(shared_procedure)
       ActiveRecord.after_all_transactions_commit { perform_later(shared_procedure.id) }
     end
 
-    def perform(shared_procedure_id)
+    # once : une seule tentative (tâche horaire), sans la série de nouveaux essais.
+    def perform(shared_procedure_id, once: false)
       shared_procedure = SharedProcedure.find_by(id: shared_procedure_id)
       return if shared_procedure.nil?
 
       transient = nil
       ran = AdvisoryLock.try_with(LOCK_NAMESPACE, shared_procedure.id) { transient = apply_pending(shared_procedure) }
-      raise Transient, transient if transient
 
       # Un événement arrivé pendant que le verrou était tenu a pu voir son propre job abandonner :
       # on vérifie après avoir rendu le verrou.
-      self.class.perform_later(shared_procedure.id) if ran && pending?(shared_procedure)
+      self.class.perform_later(shared_procedure.id) if ran && !@interrupted && arrived_since?(shared_procedure)
+      raise Transient, transient if transient && !once
     end
 
     private
 
-    def pending?(shared_procedure)
-      shared_procedure.inbox_events.where(status: "received").exists? &&
-        !shared_procedure.inbox_events.where(status: "rejected").exists?
+    def arrived_since?(shared_procedure)
+      shared_procedure.inbox_events.where(status: "received").where("sequence > ?", @cursor).exists?
     end
 
-    # Renvoie le message de la panne passagère rencontrée, ou nil.
+    # Renvoie le message de la dernière panne passagère rencontrée, ou nil.
     def apply_pending(shared_procedure)
-      if shared_procedure.inbox_events.where(status: "rejected").exists?
-        Rails.logger.warn("[ds_federation] #{shared_procedure.shared_id} : événement rejeté en attente, application suspendue")
-        return nil
-      end
+      @rejected = shared_procedure.inbox_events.where(status: "rejected").order(:sequence).group_by(&:subject_key)
+      @waiting = Set.new # objets en panne passagère
+      @transient = nil
+      @in_a_row = 0
+      @interrupted = false
+      # Une image de démarche appliquée libère des dossiers déjà passés en revue : nouveau passage.
+      loop { break unless pass(shared_procedure) }
+      @transient
+    end
 
+    # Parcourt les événements à appliquer. Renvoie vrai si un nouveau passage est utile.
+    def pass(shared_procedure)
+      @cursor = 0
+      @held_from = @rejected["procedure"]&.first&.sequence
+      freed = false
       loop do
-        events = shared_procedure.inbox_events.where(status: "received").order(:origin_instance_id, :sequence).limit(BATCH).to_a
-        return nil if events.empty?
+        events = shared_procedure.inbox_events.where(status: "received").where("sequence > ?", @cursor).order(:sequence).limit(BATCH).to_a
+        return freed if events.empty?
 
         events.each do |event|
-          apply_one!(event)
-        rescue StandardError => e
-          next if e.is_a?(Files::IntegrityError) && supersede!(event)
+          @cursor = event.sequence
+          next if held?(event)
 
-          if transient?(e)
-            event.update_columns(rejection_reason: "nouvel essai prévu : #{e.class}: #{e.message}".first(2000))
-            Rails.logger.warn("[ds_federation] événement #{event.event_id} : panne passagère, nouvel essai prévu : #{e.message}")
-            return "#{e.class}: #{e.message}"
-          end
-
-          event.update_columns(status: "rejected", rejection_reason: "#{e.class}: #{e.message}".first(2000))
-          Rails.logger.error("[ds_federation] événement #{event.event_id} rejeté : #{e.class} #{e.message}")
-          Sentry.capture_exception(e) if defined?(Sentry)
-          return nil
+          held_before = @held_from
+          attempt(event)
+          freed ||= !held_before.nil? && @held_from.nil?
+          return false if @interrupted
         end
+      end
+    end
+
+    def held?(event)
+      return true if @waiting.include?(event.subject_key)
+
+      event.event_type.start_with?("dossier.") && !@held_from.nil? && event.sequence > @held_from
+    end
+
+    def attempt(event)
+      key = event.subject_key
+      apply_one!(event)
+      @in_a_row = 0
+      @rejected[key]&.reject! { _1.sequence < event.sequence }
+      @held_from = @rejected[key]&.first&.sequence if event.procedure_image?
+    rescue StandardError => e
+      return if e.is_a?(Files::IntegrityError) && supersede!(event)
+
+      @held_from ||= event.sequence if event.procedure_image?
+      if transient?(e)
+        event.update_columns(rejection_reason: "#{RETRY_NOTE} : #{e.class}: #{e.message}".first(2000))
+        Rails.logger.warn("[ds_federation] événement #{event.event_id} : panne passagère, nouvel essai prévu : #{e.message}")
+        @waiting << key
+        @transient = "#{e.class}: #{e.message}"
+        @interrupted = (@in_a_row += 1) >= TRANSIENT_IN_A_ROW
+      else
+        event.update_columns(status: "rejected", rejection_reason: "#{e.class}: #{e.message}".first(2000))
+        (@rejected[key] ||= []) << event
+        Rails.logger.error("[ds_federation] événement #{event.event_id} rejeté : #{e.class} #{e.message}")
+        Sentry.capture_exception(e) if defined?(Sentry)
       end
     end
 
@@ -79,6 +119,8 @@ module DsFederation
     def apply_one!(event)
       Current.set(applying: true, file_notes: []) do
         InboxEvent.transaction do
+          # Images refusées du même objet : celle-ci les remplace.
+          Array(@rejected[event.subject_key]).each { replace!(_1, event) if _1.sequence < event.sequence }
           Applier.apply!(event)
           # Appliqué ; les fichiers refusés par les règles d'échange sont notés pour la page Partage.
           notes = Current.file_notes.presence && "Fichiers non recopiés : #{Current.file_notes.join(' ; ')}".first(2000)
@@ -92,29 +134,30 @@ module DsFederation
     def supersede!(event)
       later = later_image(event) or return false
 
-      InboxEvent.transaction do
-        snapshot = event.body.dig("payload", "snapshot")
-        if event.event_type.start_with?("dossier.")
-          # Changement d'adresse annoncé par l'image sautée : gardé par la suivante.
-          if snapshot["user_previous_email"].present? && later.body.dig("payload", "snapshot", "user_previous_email").blank?
-            later.body["payload"]["snapshot"]["user_previous_email"] = snapshot["user_previous_email"]
-            later.update_columns(body: later.body)
-          end
-          Conflicts.superseded!(event.shared_procedure, snapshot)
-        end
-        event.update_columns(status: "applied", applied_at: Time.current, rejection_reason: nil)
-      end
+      InboxEvent.transaction { replace!(event, later) }
       Rails.logger.info("[ds_federation] événement #{event.event_id} remplacé par l'image plus récente n° #{later.sequence}")
       true
+    end
+
+    def replace!(event, later)
+      if event.dossier_shared_id
+        # Changement d'adresse annoncé par l'image sautée : gardé par la suivante.
+        previous_email = event.snapshot["user_previous_email"]
+        if previous_email.present? && later.snapshot["user_previous_email"].blank?
+          later.snapshot["user_previous_email"] = previous_email
+          later.update_columns(body: later.body)
+        end
+        Conflicts.superseded!(event.shared_procedure, event.snapshot)
+      end
+      event.update_columns(status: "applied", applied_at: Time.current, rejection_reason: nil)
     end
 
     def later_image(event)
       scope = InboxEvent.where(shared_procedure_id: event.shared_procedure_id, origin_instance_id: event.origin_instance_id, status: "received")
                         .where("sequence > ?", event.sequence).order(:sequence)
-      if event.event_type.start_with?("dossier.")
-        shared_id = event.body.dig("payload", "snapshot", "shared_id")
-        scope.where("event_type LIKE 'dossier.%'").where("body #>> '{payload,snapshot,shared_id}' = ?", shared_id).first
-      elsif Applier::PROCEDURE_EVENTS.include?(event.event_type)
+      if event.dossier_shared_id
+        scope.where("event_type LIKE 'dossier.%'").where("body #>> '{payload,snapshot,shared_id}' = ?", event.dossier_shared_id).first
+      elsif event.procedure_image?
         scope.where(event_type: Applier::PROCEDURE_EVENTS).first
       end
     end

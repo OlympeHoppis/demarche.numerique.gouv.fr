@@ -1,0 +1,12 @@
+<p>Bonjour,</p>
+<p>La synchronisation entre <%= DsFederation.config.instance_id %> et son instance partenaire demande une vérification.</p>
+<ul>
+  <% @rows.each do |row| %>
+    <li>
+      Démarche № <%= row.shared.procedure_id %>, partagée avec <%= row.shared.partner_instance.identifier %> :
+      <%= row.problems.map { |kind, count| "#{count} #{DsFederation::Supervision::LABELS[kind]}" }.join(", ") %>.
+    </li>
+  <% end %>
+</ul>
+<p>Le détail et les actions possibles sont dans le manager : <%= link_to "Démarches partagées", ds_federation_supervision_url %>.</p>
+<p>Tant qu'il reste un problème, ce message est envoyé une fois par jour.</p>

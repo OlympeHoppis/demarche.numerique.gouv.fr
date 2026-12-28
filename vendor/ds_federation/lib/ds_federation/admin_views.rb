@@ -5,13 +5,15 @@ module DsFederation
   # - carte « Partage » dans la gestion d'une démarche (/admin/procedures/:id), dans une section à part ;
   # - badge « Partagée » dans la liste des démarches de l'administrateur ;
   # - badge « Partagée » à côté de l'état de la démarche côté instructeur et expert (helper procedure_badge) ;
-  # - droit de partage d'un administrateur dans le manager (champ ajouté au tableau de bord Administrate).
+  # - droit de partage d'un administrateur dans le manager (champ ajouté au tableau de bord Administrate) ;
+  # - lien « Démarches partagées » (supervision) dans le menu du manager.
   # Chaque accroche vérifie que sa cible existe : si une montée de version de DN la renomme,
   # l'élément n'apparaît pas et un avertissement est journalisé.
   module AdminViews
     # Les vues HAML de DN écrivent leurs attributs entre apostrophes (class='fr-h6'), les vues ERB entre guillemets.
     SHOW_MARKER = %r{<h3 class=["']fr-h6["']>\s*Autres paramètres\s*</h3>}
     LIST_TITLE = %r{(<h3 class=["']card-title["']>\s*<a [^>]*href=["'][^"']*/admin/procedures/(\d+)["'][^>]*>.*?</a>)}m
+    MANAGER_NAV_MARKER = %r{<a class=["']navigation__link["'][^>]*>\s*Sidekiq\s*</a>}
     LIST_MARKER = /class=["']card-title["']/
 
     module ProceduresControllerHooks
@@ -38,6 +40,21 @@ module DsFederation
 
         view_context.render(partial: "ds_federation_admin/shares/tile",
           locals: { procedure: @procedure, shared:, kind: DsFederation::SharingStatus.kind(@procedure.id) })
+      end
+    end
+
+    module ManagerControllerHooks
+      private
+
+      def ds_federation_decorate_navigation
+        return unless response.media_type == "text/html"
+
+        link = %(<a class="navigation__link" href="#{main_app.ds_federation_supervision_path}">Démarches partagées</a>\n  )
+        body = response.body
+        match = DsFederation::AdminViews::MANAGER_NAV_MARKER.match(body) or return
+        response.body = body.dup.insert(match.begin(0), link)
+      rescue StandardError => e
+        Rails.logger.error("[ds_federation] menu du manager : #{e.class} #{e.message}")
       end
     end
 
@@ -80,7 +97,7 @@ module DsFederation
 
     class << self
       def install!
-        install_procedures_controller! if @routes_loaded
+        routes_loaded! if @routes_loaded
         install_procedure_helper!
         install_manager!
       end
@@ -90,6 +107,7 @@ module DsFederation
       def routes_loaded!
         @routes_loaded = true
         install_procedures_controller!
+        install_manager_controller!
       end
 
       # Section « Partage » insérée avant « Autres paramètres ».
@@ -129,6 +147,14 @@ module DsFederation
 
         klass.prepend(ProceduresControllerHooks) unless klass < ProceduresControllerHooks
         Hooks.send(:once, klass, :sharing_views) { klass.after_action :ds_federation_decorate_html, only: %i[index show] }
+      end
+
+      def install_manager_controller!
+        klass = DsFederation.config.manager_parent_controller.safe_constantize
+        return warn_missing(DsFederation.config.manager_parent_controller) unless klass
+
+        klass.include(ManagerControllerHooks) unless klass < ManagerControllerHooks
+        Hooks.send(:once, klass, :manager_navigation) { klass.after_action :ds_federation_decorate_navigation }
       end
 
       def install_procedure_helper!

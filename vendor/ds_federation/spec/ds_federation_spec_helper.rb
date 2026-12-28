@@ -29,7 +29,7 @@ module DsFederationSpecHelpers
   # Instance B telle qu'elle répondrait : enregistre ce que A lui envoie et accepte tout.
   class FakePartner
     attr_reader :replicas, :events, :files
-    attr_accessor :replica_procedure_id, :replica_path, :refuse_replica_with
+    attr_accessor :replica_procedure_id, :replica_path, :refuse_replica_with, :protocol_version
 
     def initialize
       @replicas = []
@@ -37,6 +37,7 @@ module DsFederationSpecHelpers
       @replica_procedure_id = 4087
       @replica_path = "demarche-partagee"
       @files = {}
+      @protocol_version = DsFederation::PROTOCOL_VERSION
     end
 
     # Fichier que B met à disposition (API /api/files de B). Renvoie sa description, à mettre dans une image de dossier.
@@ -51,6 +52,7 @@ module DsFederationSpecHelpers
 
     def install!(spec)
       base = PARTNER_API_URL
+      spec.stub_request(:get, "#{base}/instance").to_return { |_request| json(200, instance_id: PARTNER_ID, protocol_version:) }
       spec.stub_request(:post, "#{base}/shared_procedures").to_return { |request| create_replica(request) }
       spec.stub_request(:get, %r{\A#{Regexp.escape(base)}/shared_procedures/[^/]+\z}).to_return do |_request|
         json(200, procedure_id: replica_procedure_id, path: replica_path)
