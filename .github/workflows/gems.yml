@@ -55,6 +55,10 @@ jobs:
       - name: Download or pre-compile assets
         uses: ./.github/actions/ci-setup-assets
 
+      # Traitement des images (rotation, filigrane) et aperçu des PDF, comme les tests « slow » de DN.
+      - name: Install image libraries
+        run: sudo apt-get update && sudo apt-get install -y libvips-dev libvips-tools gsfonts poppler-utils
+
       - name: Setup bun and node modules
         uses: ./.github/actions/ci-setup-bun-node
 
