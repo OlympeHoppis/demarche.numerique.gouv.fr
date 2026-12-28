@@ -13,6 +13,7 @@ module DsFederation
       last_commentaire_updated_at last_commentaire_piece_jointe_updated_at sva_svr_decision_on expired_at
       declarative_triggered_at sva_svr_decision_triggered_at
       archived archived_at archived_by hidden_by_administration_at hidden_by_user_at hidden_by_reason
+      conservation_extension
     ].freeze
 
     # Dates posées une seule fois par Démarches Numériques : une image qui ne les connaît pas ne les efface pas.
@@ -42,7 +43,7 @@ module DsFederation
         shared_id: shared_id,
         user_email: dossier.user&.email,
         groupe_instructeur_label: dossier.groupe_instructeur&.label,
-        attributes: dossier.attributes.slice(*(DOSSIER_ATTRIBUTES & dossier.class.column_names)),
+        attributes: attributes(dossier),
         individual: dossier.try(:individual)&.attributes&.slice(*INDIVIDUAL_ATTRIBUTES),
         etablissement: etablissement(dossier.try(:etablissement)),
         champs: champs(dossier),
@@ -50,6 +51,7 @@ module DsFederation
         commentaires: commentaires(dossier, shared_procedure),
         labels: labels(dossier),
         avis: avis(dossier, shared_procedure),
+        invites: Invites.snapshot(dossier, shared_procedure),
         corrections: by_commentaire("DossierCorrection", dossier, CORRECTION_COLUMNS),
         pending_responses: by_commentaire("DossierPendingResponse", dossier, PENDING_RESPONSE_COLUMNS),
         justificatif: Files.describe(dossier.class.polymorphic_name, dossier.id, names: JUSTIFICATIF_FILES),
@@ -58,7 +60,16 @@ module DsFederation
       # Adresse de l'usager changée ou comptes fusionnés : l'autre instance peut renommer le compte (Accounts).
       previous = Current.previous_user_emails.to_h[dossier.user_id]
       snapshot[:user_previous_email] = previous if previous.present?
+      snapshot.delete(:invites) if snapshot[:invites].nil?
       snapshot
+    end
+
+    # Prolongation de conservation : durée ISO 8601 (« P1M »), sans quoi JSON la réduirait à un nombre de secondes.
+    def attributes(dossier)
+      values = dossier.attributes.slice(*(DOSSIER_ATTRIBUTES & dossier.class.column_names))
+      extension = values["conservation_extension"]
+      values["conservation_extension"] = extension.iso8601 if extension.respond_to?(:iso8601)
+      values
     end
 
     def labels(dossier)

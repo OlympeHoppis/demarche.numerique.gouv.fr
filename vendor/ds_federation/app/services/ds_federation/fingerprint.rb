@@ -21,6 +21,11 @@ module DsFederation
     def content(snapshot)
       data = JSON.parse(snapshot.to_json)
       attributes = data["attributes"].to_h
+      # Éléments ajoutés à l'image après la 0.18.0 : absents de l'empreinte quand ils sont vides, pour que les dossiers
+      # qui n'en ont pas gardent la leur.
+      invites = Array(data["invites"]).map { _1["email"].to_s }.sort.presence
+      extension = attributes["conservation_extension"].presence
+      extension = nil if extension == "PT0S"
       JsonbValue.normalize({
         state: attributes["state"],
         motivation: attributes["motivation"].presence,
@@ -34,6 +39,7 @@ module DsFederation
         labels: Array(data["labels"]).sort,
         justificatif: files(data["justificatif"]),
         attestation: files(data["attestation"].to_h["files"]),
+        **{ invites:, extension: }.compact,
       })
     end
 

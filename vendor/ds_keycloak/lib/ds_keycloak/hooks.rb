@@ -9,6 +9,7 @@ module DsKeycloak
       ::ProConnectLoginComponent.prepend(ProConnectLoginComponentHook) unless ::ProConnectLoginComponent <= ProConnectLoginComponentHook
       ::ProConnectAdministrateurAnnouncementComponent.prepend(ProConnectAnnouncementHook) unless ::ProConnectAdministrateurAnnouncementComponent <= ProConnectAnnouncementHook
       ::Users::SessionsController.prepend(SessionsControllerHook) unless ::Users::SessionsController <= SessionsControllerHook
+      ::Users::ConfirmationsController.prepend(ConfirmationsControllerHook) unless ::Users::ConfirmationsController <= ConfirmationsControllerHook
       ::Dossier.prepend(DossierIdentityHook) unless ::Dossier <= DossierIdentityHook
     end
 
@@ -53,6 +54,15 @@ module DsKeycloak
           individual.prenom = given_name if individual.prenom.blank?
           individual.nom = family_name if individual.nom.blank?
         end
+      end
+    end
+
+    # Connexion exclusive : le lien de confirmation d'une adresse la confirme, sans ouvrir de session DN.
+    module ConfirmationsControllerHook
+      def sign_in_after_confirmation?(resource)
+        return false if DsKeycloak.exclusive?
+
+        super
       end
     end
 

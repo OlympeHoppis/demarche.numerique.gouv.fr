@@ -58,8 +58,8 @@ module DsFederation
     end
 
     # Colonnes de Dossier dont le changement (sans événement webhook) déclenche un envoi :
-    # archivage, corbeille, transfert à un autre usager.
-    DOSSIER_WATCHED_COLUMNS = %w[archived hidden_by_administration_at hidden_by_user_at hidden_by_reason user_id].freeze
+    # archivage, corbeille, transfert à un autre usager, conservation prolongée.
+    DOSSIER_WATCHED_COLUMNS = %w[archived hidden_by_administration_at hidden_by_user_at hidden_by_reason user_id conservation_extension].freeze
 
     # Objets rattachés à un dossier : leur création, modification ou suppression envoie l'image du dossier.
     DOSSIER_CHILDREN = {
@@ -68,6 +68,7 @@ module DsFederation
       "DossierCorrection" => "correction_updated",
       "DossierPendingResponse" => "correction_updated",
       "Attestation" => "attestation_updated",
+      "Invite" => "invites_updated",
     }.freeze
 
     # Objets rattachés à une démarche : leur modification envoie l'image de la démarche (depuis l'origine).

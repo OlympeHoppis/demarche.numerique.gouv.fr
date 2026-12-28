@@ -11,7 +11,7 @@ module DsFederation
   #
   # Un écart qui reste après ce renvoi n'est pas redemandé sans fin : il est compté et signalé (voir Supervision).
   module Reconciliation
-    PROTOCOL = Gem::Version.new("1.6")
+    PROTOCOL = Gem::Version.new("1.7")
     BATCH = 200
     # Un dossier envoyé depuis peu a pu ne pas être encore appliqué par l'autre instance quand elle a fait son relevé.
     IN_FLIGHT = 1.hour

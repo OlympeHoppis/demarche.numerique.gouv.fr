@@ -7,7 +7,6 @@ describe "Couverture des colonnes de Démarches Numériques" do
   computed = "calculée par chaque instance"
   secret = "secret ou réglage technique de l'instance"
   apart = "recopiée à part, sous une autre forme"
-  known_gap = "écart connu, relevé par la revue du 2026-12-28"
   undecided = "pas recopiée, à examiner"
 
   ignored = {
@@ -28,7 +27,7 @@ describe "Couverture des colonnes de Démarches Numériques" do
       computed => %w[created_at updated_at search_terms_tsvector all_search_terms_tsvector api_entreprise_job_exceptions groupe_instructeur_updated_at
                      last_avis_updated_at last_avis_piece_jointe_updated_at last_champ_instructeur_updated_at],
       apart => %w[user_id groupe_instructeur_id],
-      known_gap => %w[conservation_extension hidden_by_expired_at brouillon_close_to_expiration_notice_sent_at termine_close_to_expiration_notice_sent_at],
+      "échéance suivie par chaque instance (voir Expiration)" => %w[hidden_by_expired_at brouillon_close_to_expiration_notice_sent_at termine_close_to_expiration_notice_sent_at],
       "contexte du dépôt sur l'instance d'arrivée" => %w[prefilled for_procedure_preview france_connect_plus_sub submitted_with_france_connect
                                                          submitted_with_pro_connect deleted_user_email_never_send],
       undecided => %w[accuse_lecture_agreement_at forced_groupe_instructeur],
@@ -49,6 +48,7 @@ describe "Couverture des colonnes de Démarches Numériques" do
     "commentaires" => { local => %w[id dossier_id], apart => %w[email instructeur_id expert_id] },
     "avis" => { local => %w[id dossier_id], apart => %w[claimant_id claimant_type experts_procedure_id] },
     "traitements" => { local => %w[id dossier_id revision_id] },
+    "invites" => { local => %w[id dossier_id user_id], computed => %w[updated_at] },
   }
 
   synced = {
@@ -60,6 +60,7 @@ describe "Couverture des colonnes de Démarches Numériques" do
     "commentaires" => DsFederation::DossierSnapshot::COMMENTAIRE_COLUMNS,
     "avis" => DsFederation::DossierSnapshot::AVIS_COLUMNS,
     "traitements" => DsFederation::DossierSnapshot::TRAITEMENT_COLUMNS,
+    "invites" => DsFederation::Invites::COLUMNS,
   }
 
   synced.each do |table, copied|

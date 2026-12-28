@@ -23,6 +23,7 @@ module DsFederationAdmin
         @gaps = DsFederation::Supervision.gaps.where(shared_procedure_id: @shared.id).count
         @failed = @shared.outbox_events.where(status: "failed").order(:sequence).last(5)
         @rejected = @shared.inbox_events.where(status: "rejected").order(:sequence).last(5)
+        @conflicts = DsFederation::Conflicts.recent(@shared, 20).to_a if @shared.origin_here?
         @file_notes = @shared.inbox_events.where(status: "applied").where.not(rejection_reason: nil).order(:sequence).last(5)
       else
         @request = DsFederation::ShareRequest.find_by(procedure_id: @procedure.id)

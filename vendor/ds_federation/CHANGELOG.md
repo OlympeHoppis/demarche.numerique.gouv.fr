@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.19.0 (confort et complétude, protocole 1.7)
+
+Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. Mettre à jour B puis A le même jour : tant que l'autre
+instance est en protocole 1.6, la comparaison nocturne n'est pas envoyée et les invités ne sont pas repris.
+
+- **Pastilles des instructeurs** créées pour ce qui arrive de l'autre instance, sans courriel (constat 8).
+- **Recherche** : dossier réindexé après chaque réception (constat 9).
+- **Invités** recopiés dans les deux sens, ajout et retrait (constat 10, événement `dossier.invites_updated`).
+- **Prolongation de conservation** recopiée. Une prolongation ou une reprise d'instruction reçue annule l'avertissement
+  d'expiration déjà donné ici (constat 11).
+- **Courriels d'expiration** à l'usager envoyés par la seule instance où le dossier a été déposé (constat 12).
+- **Page « Partage »** : liste des modifications simultanées écartées, sur l'instance d'origine (constat 13).
+
 ## 0.18.0 (exploitation, protocole 1.6)
 
 **Une migration** (`bin/rails ds_federation:install:migrations`, puis `bin/rails db:migrate`) et **deux tâches planifiées**

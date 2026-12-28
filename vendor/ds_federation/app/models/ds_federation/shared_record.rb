@@ -14,6 +14,7 @@ module DsFederation
       find_or_create_by!(record_type: record.class.polymorphic_name, record_id: record.id) do |r|
         r.shared_procedure = shared_procedure
         r.shared_id = "#{prefix}_#{SecureRandom.uuid}"
+        yield r if block_given?
       end
     end
 
