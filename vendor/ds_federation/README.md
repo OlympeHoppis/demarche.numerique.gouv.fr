@@ -189,6 +189,9 @@ Variables facultatives :
 - Panne passagère à la réception (instance d'origine injoignable pendant le téléchargement d'une pièce jointe) :
   l'événement reste en attente et l'application reprend seule, avec des délais croissants (environ une semaine).
   Seul le dossier concerné attend.
+- Panne de la passerelle WSO2 : tout reste en attente et repart seul, au plus tard à la tâche horaire. Cela vaut aussi
+  quand elle répond à la place de l'instance partenaire (404 d'une route supprimée, page de maintenance en 200). Seul un
+  refus portant un code de la gem (`{"error":"not_found"}`) est définitif.
 
 ## Installation
 
@@ -323,6 +326,8 @@ Parcours couverts :
 - `regles_et_gardes_spec.rb` : conflit (l'instance d'origine l'emporte, le message de B est gardé), adresse
   changée chez le fournisseur de connexion dans les deux sens, API GraphQL (refus sur la réplique, modification envoyée
   depuis l'origine) ;
+- `panne_passerelle_spec.rb` : page de maintenance, route supprimée ou accès refusé par WSO2, puis reprise sans
+  intervention (envois, pièces jointes, création du partage) ;
 - `langue_spec.rb` : page « Partage », badges et refus en anglais ;
 - `accroches_spec.rb` : chaque point d'accroche existe dans la version de DN installée ;
 - `depot_usager_spec.rb` : dépôt par l'usager, sur l'origine et sur la réplique, et réponse dans la messagerie ;

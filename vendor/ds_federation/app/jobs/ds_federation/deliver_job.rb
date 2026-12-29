@@ -82,10 +82,14 @@ module DsFederation
 
       case response.status
       when 200
-        mark(batch, response.json["results"] || [])
+        mark(batch, response.json["results"])
+        # Aucun événement traité : ce n'est pas la réponse de l'instance partenaire (page de maintenance de la
+        # passerelle…). Renvoyer le même lot aussitôt tournerait sans fin.
+        retry_later!(batch, response) if batch.all? { _1.status == "pending" }
       when 409
-        mark(batch, response.json["results"] || [])
         expected = response.json["expected_sequence"].to_i
+        retry_later!(batch, response) unless expected.positive?
+        mark(batch, response.json["results"])
         # Sans réponse pour un numéro inférieur à celui attendu : ce numéro a déjà servi, avant une restauration d'ici.
         reused = batch.find { _1.status == "pending" && _1.sequence < expected }
         reused ? renumber(shared_procedure, reused.sequence, expected) : resend_from(shared_procedure, expected)
@@ -95,14 +99,24 @@ module DsFederation
 
         fail!(batch, "HTTP 413 : événement trop volumineux pour l'instance partenaire (client_max_body_size du serveur web)")
       when 404, 422
-        fail!(batch, "HTTP #{response.status} #{response.json.to_json.first(500)}")
+        # Un 404 de la passerelle (route supprimée, API non déployée) n'est pas un refus de l'instance partenaire.
+        retry_later!(batch, response) unless response.refused_by_partner?
+
+        fail!(batch, describe(response))
       else
-        # Y compris 401 : jeton de la passerelle refusé, partenaire pas encore approuvé… L'envoi reprend quand c'est réglé.
-        message = "HTTP #{response.status} #{response.json.to_json.first(500)}"
-        OutboxEvent.where(id: batch.map(&:id)).update_all(last_error: message)
-        raise Client::Failure.new(message, status: response.status, body: response.json)
+        # Y compris 401 : jeton de la passerelle refusé, partenaire pas encore approuvé…
+        retry_later!(batch, response)
       end
     end
+
+    # Les événements restent en attente ; l'envoi reprend seul quand la panne est réglée.
+    def retry_later!(batch, response)
+      message = describe(response)
+      OutboxEvent.where(id: batch.map(&:id)).update_all(last_error: message)
+      raise Client::Failure.new(message, status: response.status, body: response.json)
+    end
+
+    def describe(response) = "HTTP #{response.status} #{response.json.to_json.first(500)}"
 
     def renumber(shared_procedure, from, expected)
       raise Client::Failure.new("numéros d'envoi encore refusés après renumérotation", status: 409) if @renumbered
@@ -135,7 +149,7 @@ module DsFederation
 
     def mark(batch, results)
       by_id = batch.index_by(&:event_id)
-      results.each do |result|
+      Array.wrap(results).grep(Hash).each do |result|
         event = by_id[result["event_id"]] or next
         case result["status"]
         when "accepted", "duplicate"
