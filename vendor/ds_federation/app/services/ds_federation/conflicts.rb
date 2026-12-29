@@ -48,13 +48,14 @@ module DsFederation
         changes["local_base"] = previous
       end
 
-      record.update_columns(version_vector: vector.merge(changes), updated_at: Time.current)
+      record.update_columns(version_vector: vector.except("recover").merge(changes), updated_at: Time.current)
       { "state_id" => state, "base_state_id" => previous, "compatible_state_ids" => compatible.presence }.compact.reverse_merge("base_state_id" => nil)
     end
 
     # Vrai si l'image reçue doit être écartée (seule l'instance d'origine écarte).
     def stale?(shared_procedure, record, snapshot)
       return false unless shared_procedure.origin_here? && snapshot.key?("state_id")
+      return false if Restoration.recovering?(record)
 
       current = record.version_vector.to_h["state"]
       !current.nil? && snapshot["base_state_id"] != current

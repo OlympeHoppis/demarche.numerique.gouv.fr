@@ -13,6 +13,7 @@ module DsFederation
       late_in: "événement(s) reçu(s) et pas encore appliqué(s)",
       unsent: "image(s) impossible(s) à construire",
       gaps: "dossier(s) différent(s) d'une instance à l'autre",
+      recovering: "dossier(s) à reprendre de l'instance partenaire après une restauration",
     }.freeze
 
     Row = Struct.new(:shared, :counts, keyword_init: true) do
@@ -33,6 +34,7 @@ module DsFederation
         late_in: InboxEvent.where(status: "received", created_at: ..late),
         unsent: FailedPublication.where("attempts > 1"),
         gaps: gaps,
+        recovering: Restoration.records,
       }.transform_values { _1.group(:shared_procedure_id).count }
       SharedProcedure.includes(:partner_instance).order(:id).map do |shared|
         Row.new(shared:, counts: counts.transform_values { _1.fetch(shared.id, 0) })

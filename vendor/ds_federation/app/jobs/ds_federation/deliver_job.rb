@@ -39,6 +39,7 @@ module DsFederation
     def deliver_pending(shared_procedure)
       @single = false
       @last_expected = nil
+      @renumbered = false
       loop do
         batch = next_batch(shared_procedure)
         return @wait_until ? wait_for_files(shared_procedure) : :done if batch.empty?
@@ -84,7 +85,10 @@ module DsFederation
         mark(batch, response.json["results"] || [])
       when 409
         mark(batch, response.json["results"] || [])
-        resend_from(shared_procedure, response.json["expected_sequence"].to_i)
+        expected = response.json["expected_sequence"].to_i
+        # Sans réponse pour un numéro inférieur à celui attendu : ce numéro a déjà servi, avant une restauration d'ici.
+        reused = batch.find { _1.status == "pending" && _1.sequence < expected }
+        reused ? renumber(shared_procedure, reused.sequence, expected) : resend_from(shared_procedure, expected)
       when 413
         # Corps trop gros pour le serveur web du partenaire : on réessaie événement par événement.
         return @single = true if batch.size > 1
@@ -98,6 +102,14 @@ module DsFederation
         OutboxEvent.where(id: batch.map(&:id)).update_all(last_error: message)
         raise Client::Failure.new(message, status: response.status, body: response.json)
       end
+    end
+
+    def renumber(shared_procedure, from, expected)
+      raise Client::Failure.new("numéros d'envoi encore refusés après renumérotation", status: 409) if @renumbered
+
+      @renumbered = true
+      Restoration.renumber!(shared_procedure, from:, expected:)
+      nil
     end
 
     # Le partenaire a détecté un trou : on renvoie depuis la séquence qu'il attend,

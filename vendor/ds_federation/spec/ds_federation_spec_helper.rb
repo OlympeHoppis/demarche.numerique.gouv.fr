@@ -30,6 +30,8 @@ module DsFederationSpecHelpers
   class FakePartner
     attr_reader :replicas, :events, :files
     attr_accessor :replica_procedure_id, :replica_path, :refuse_replica_with, :protocol_version
+    # Dernier numéro reçu de A avant sa restauration : un événement inconnu qui le reprend est refusé, comme par Receiver.
+    attr_accessor :received_before_restoration
 
     def initialize
       @replicas = []
@@ -80,6 +82,9 @@ module DsFederationSpecHelpers
 
     def receive_events(request)
       received = JSON.parse(request.body).fetch("events")
+      last = received_before_restoration.to_i
+      return json(409, results: [], expected_sequence: last + 1) if received.any? { it["sequence"] <= last }
+
       events.concat(received)
       json(200, results: received.map { { event_id: it["event_id"], status: "accepted" } })
     end

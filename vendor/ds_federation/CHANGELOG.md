@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.20.1 (restauration d'une seule instance, protocole 1.7 inchangé)
+
+Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre,
+mais la correction ne joue qu'une fois les deux à jour : c'est l'instance non restaurée qui repère le problème.
+
+- **Envois perdus sans avertissement** : une instance restaurée depuis une sauvegarde reprenait des numéros d'envoi déjà
+  reçus par l'autre, qui les prenait pour des doublons. Ils sont maintenant refusés, puis renumérotés et renvoyés.
+- **Origine restaurée** : la comparaison nocturne ne ramène plus la réplique à l'état de la sauvegarde. Les dossiers plus
+  récents sur la réplique sont repris par l'origine, sauf ceux qui ont été modifiés sur l'origine depuis la restauration.
+- **Supervision et alertes** : nombre de dossiers à reprendre après une restauration.
+
 ## 0.20.0 (entretien, protocole 1.7 inchangé)
 
 Aucune migration, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre.

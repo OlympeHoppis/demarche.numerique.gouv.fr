@@ -36,6 +36,13 @@ module DsFederation
             next
           end
 
+          # Numéro déjà utilisé par un autre événement : l'émetteur a été restauré depuis une sauvegarde. Rien n'est
+          # accepté, il renumérote ses envois à partir du numéro attendu (voir Restoration).
+          if !known.include?(event_id) && sequence <= last && reused?(event, sequence, last)
+            expected = last + 1
+            break
+          end
+
           # Déjà reçu (y compris un événement ancien purgé depuis : les séquences sont continues).
           if known.include?(event_id) || sequence <= last
             statuses << { event_id: event_id, status: "duplicate" }
@@ -59,6 +66,17 @@ module DsFederation
     end
 
     private
+
+    # Événement d'origine purgé : les numéros suivent l'ordre du temps, un numéro ancien ne peut pas porter
+    # un événement plus récent que le dernier reçu.
+    def reused?(event, sequence, last)
+      received = @shared_procedure.inbox_events.where(origin_instance: @origin)
+      return true if received.exists?(sequence:) # sous un autre event_id
+
+      occurred_at = Time.zone.parse(event["occurred_at"].to_s)
+      latest = Time.zone.parse(received.find_by(sequence: last)&.body.to_h["occurred_at"].to_s)
+      occurred_at.present? && latest.present? && occurred_at > latest
+    end
 
     def invalid(event)
       return "événement mal formé" unless event.is_a?(Hash)
