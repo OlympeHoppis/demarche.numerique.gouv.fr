@@ -71,7 +71,7 @@ info:
     Les images (`snapshot`) sont complètes : appliquer deux fois le même événement donne le même résultat.
   license:
     name: AGPL-3.0-or-later
-  x-gem-version: 0.19.0
+  x-gem-version: 0.20.1
 servers:
 - url: "{passerelle}/federation/1.0"
   description: Passerelle WSO2 de l'instance A
@@ -241,7 +241,7 @@ paths:
         '404':
           "$ref": "#/components/responses/NotFound"
         '409':
-          description: Trou dans la numérotation. Les événements avant le trou ont été acceptés ; renvoyer à partir de `expected_sequence`.
+          description: 'Trou dans la numérotation : les événements avant le trou ont été acceptés, renvoyer à partir de `expected_sequence`. Ou numéro déjà utilisé par un autre événement (émetteur restauré depuis une sauvegarde, depuis la 0.20.1) : `expected_sequence` est alors supérieur au numéro refusé, renuméroter les envois en attente à partir de lui.'
           content:
             application/json:
               schema:

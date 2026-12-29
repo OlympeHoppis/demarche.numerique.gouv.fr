@@ -171,6 +171,15 @@ Variables facultatives :
   un relevé (identifiant partagé et empreinte de chaque dossier). L'autre redemande les dossiers absents ; pour un dossier
   différent, la réplique redemande l'image de l'origine. Un écart qui reste après ce renvoi est signalé. À la demande :
   `bin/rails 'ds_federation:reconcile[<shared_id>]'`.
+- **Restauration d'une seule instance** depuis une sauvegarde : l'autre refuse les numéros d'envoi déjà utilisés, et
+  l'instance restaurée renumérote ses envois. Ce qui manque revient de l'autre instance, au plus tard en une ou deux
+  comparaisons nocturnes. Pour ne pas attendre, avant de rouvrir l'accès aux agents et aux usagers : bouton « Comparer »
+  de chaque démarche dans le manager, d'abord sur l'instance restaurée, puis sur l'autre.
+  - Un dossier modifié sur l'origine restaurée avant d'avoir été repris suit la règle habituelle : l'origine l'emporte,
+    et ce que la réplique avait de plus récent pour ce dossier est perdu.
+  - Le paramétrage de la démarche revient à celui de la sauvegarde de l'origine, sur les deux instances.
+  - Ne reviennent pas : les brouillons, une démarche partagée après la sauvegarde, et les changements dont le journal
+    d'échange a été purgé et que la comparaison ne voit pas (sauvegarde de plus de 90 jours).
 - **Supervision** : page « Démarches partagées » du manager (`/manager/demarches_partagees`), pour réessayer,
   comparer, redemander une image ou écarter un événement refusé.
 - **Alertes** : un courriel dès qu'un problème apparaît, puis un par jour tant qu'il en reste, à tous les
@@ -323,6 +332,7 @@ Parcours couverts :
   « Partage » sans arrêter les autres ;
 - `exploitation_spec.rb` : pannes isolées par dossier, envois refaits, comparaison nocturne, supervision, alertes et tâches
   planifiées ;
+- `restauration_spec.rb` : origine restaurée depuis une sauvegarde, dossiers repris de la réplique ;
 - `fiabilite_spec.rb` : un scénario par défaut corrigé en 0.17.0 (titres d'identité, images réécrites, 401, décisions
   automatiques, conflit avec une décision, dossier supprimé, contournement du verrou, changement de clé) ;
 - `confort_spec.rb` : pastilles, recherche, invités, conservation, courriels d'expiration, page des conflits ;
@@ -385,6 +395,7 @@ les trois principales ensemble, le banc d'essai et RuboCop (`vendor/.rubocop.yml
 | `app/services/ds_federation/accounts.rb` | Comptes rapprochés par e-mail (usagers, instructeurs, experts, administrateurs) |
 | `app/services/ds_federation/jsonb_value.rb` | Lecture des colonnes JSON brutes, forme stable et empreinte des images |
 | `app/services/ds_federation/maintenance.rb` | Relance des files et purge des journaux |
+| `app/services/ds_federation/restoration.rb` | Instance restaurée depuis une sauvegarde : envois renumérotés, dossiers à reprendre |
 | `app/services/ds_federation/reconciliation.rb`, `fingerprint.rb` | Comparaison nocturne et empreinte d'un dossier commune aux deux instances |
 | `app/services/ds_federation/supervision.rb`, `alerts.rb` | Problèmes par démarche, actions du manager, courriel d'alerte |
 | `app/models/ds_federation/failed_publication.rb` | Images à refaire |

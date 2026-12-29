@@ -63,6 +63,9 @@ module DsFederation
           record = record_of(dossier) or next
           current = Fingerprint.compute(dossier.reload, record.shared_id, shared)
         end
+        # Version peut-être plus ancienne que celle de la réplique, qui la prendrait pour la bonne.
+        next if Restoration.recovering?(record)
+
         { shared_id: record.shared_id, fingerprint: current }
       rescue StandardError => e
         Publisher.report(e, "dossier #{dossier.id} : comparaison impossible")
@@ -85,7 +88,7 @@ module DsFederation
     # Demande reçue de l'instance partenaire : images envoyées une fois la demande enregistrée comme traitée.
     def answer!(shared, payload)
       ids = SharedRecord.where(shared_procedure_id: shared.id, record_type: "Dossier", shared_id: Array(payload["dossiers"]).map(&:to_s).first(BATCH))
-        .pluck(:record_id)
+        .reject { Restoration.recovering?(_1) }.map(&:record_id)
       ActiveRecord.after_all_transactions_commit do
         Current.set(applying: false) do
           Publisher.procedure_changed(shared.procedure, "procedure.updated", dedupe: false) if payload["procedure"] && shared.origin_here?
@@ -102,7 +105,10 @@ module DsFederation
       return false if dossier.nil? # supprimé ici
 
       local = Fingerprint.compute(dossier, shared_id, shared)
-      return clear_gap!(record) if local == remote
+      if local == remote
+        Restoration.recovered!(record)
+        return clear_gap!(record)
+      end
       return false if waiting?(shared, shared_id) || in_flight?(shared, shared_id, reported_at)
 
       known = record.version_vector.to_h["fingerprint"]
@@ -111,7 +117,10 @@ module DsFederation
         ActiveRecord.after_all_transactions_commit { Current.set(applying: false) { Publisher.dossier_changed(dossier, "updated") } }
         return false
       end
-      note_gap!(record, Digest::SHA256.hexdigest([local, remote].sort.join)) && !shared.origin_here?
+      recovering = Restoration.recovering?(record)
+      ask = note_gap!(record, Digest::SHA256.hexdigest([local, remote].sort.join))
+      Restoration.recovered!(record) if recovering && !ask # l'image de la réplique n'a pas suffi : règle habituelle
+      ask && (recovering || !shared.origin_here?)
     end
 
     # Écart déjà visible autrement : une image du dossier attend ou a été refusée ici.
