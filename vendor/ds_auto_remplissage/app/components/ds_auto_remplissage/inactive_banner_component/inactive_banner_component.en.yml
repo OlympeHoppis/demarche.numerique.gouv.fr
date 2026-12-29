@@ -1,0 +1,4 @@
+---
+en:
+  title: "Autofill by %{service} is not active for this procedure."
+  body: "The fields concerned are no longer filled in automatically: applicants must fill them in."

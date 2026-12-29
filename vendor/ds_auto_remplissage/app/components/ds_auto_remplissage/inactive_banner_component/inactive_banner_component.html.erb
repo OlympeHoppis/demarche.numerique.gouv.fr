@@ -1,0 +1,5 @@
+<%= render Dsfr::AlertComponent.new(state: :error, with_prefix: false, title: t(".title", service: service_name), heading_level: "h2", extra_class_names: "fr-mb-2w") do |c| %>
+  <% c.with_body do %>
+    <p><%= t(".body") %></p>
+  <% end %>
+<% end %>
