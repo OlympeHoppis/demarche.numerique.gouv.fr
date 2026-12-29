@@ -37,6 +37,8 @@ module DsOffline
     class << self
       def install!
         masquer_types_de_champ!
+        return unless DsOffline.enabled?
+
         desactiver_taches!
         prepend_once(::URLValidator.singleton_class, ReseauInterneAutorise) if DsOffline.config.reseaux_webhooks.any?
         prepend_once(::LasuiteGaufreComponent, LaSuiteMasquee) if DsOffline.config.masquer_la_suite
@@ -44,11 +46,10 @@ module DsOffline
       end
 
       def masquer_types_de_champ!
-        DsOffline.config.types_de_champ_masques.each do |type|
-          next unless ::TypeDeChamp.type_champs.key?(type)
-
+        voulus = DsOffline.config.types_de_champ_a_masquer
+        ::TypeDeChamp.type_champs.each_key do |type|
           klass = ::TypeDeChamp.find_sti_class(type)
-          prepend_once(klass.singleton_class, TypeDeChampMasque)
+          prepend_once(klass.singleton_class, TypeDeChampMasque) if voulus.include?(type) || voulus.include?(klass.category.to_s)
         end
       end
 

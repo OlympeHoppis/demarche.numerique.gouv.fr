@@ -58,7 +58,7 @@ module DsFederation
 
     def attributes
       columns = ::Procedure.column_names
-      (@snapshot["attributes"] || {}).select { |k, _| columns.include?(k) && ProcedureSnapshot::SYNCED_ATTRIBUTES.include?(k) }
+      (@snapshot["attributes"] || {}).filter { |k, _| columns.include?(k) && ProcedureSnapshot::SYNCED_ATTRIBUTES.include?(k) }
     end
 
     def sync!(procedure, administrateur)
@@ -112,7 +112,7 @@ module DsFederation
       ::Label.where(procedure_id: procedure.id).where.not(name: wanted.keys).destroy_all
       wanted.each_value do |data|
         label = ::Label.find_or_initialize_by(procedure_id: procedure.id, name: data["name"])
-        label.assign_attributes(data.slice("color", "position").select { |k, _| label.has_attribute?(k) })
+        label.assign_attributes(data.slice("color", "position").filter { |k, _| label.has_attribute?(k) })
         label.save!(validate: false)
       end
     end
@@ -157,7 +157,7 @@ module DsFederation
     # Comptes administrateurs retrouvés par e-mail. Absents : créés sans mot de passe utilisable
     # (comptes miroirs). La personne pourra s'y connecter en réinitialisant son mot de passe.
     def find_or_create_administrateurs
-      emails = Array(@snapshot["administrateurs"]).map { Accounts.normalize(_1) }.reject(&:blank?).uniq
+      emails = Array(@snapshot["administrateurs"]).map { Accounts.normalize(_1) }.compact_blank.uniq
       raise Failure, "aucun administrateur dans l'image de la démarche" if emails.empty?
 
       emails.map { Accounts.find_or_create_administrateur!(_1) }

@@ -3,95 +3,39 @@
 Gem Rails (engine) qui ajoute à Démarches Numériques les **démarches partagées** entre deux instances,
 sans modifier le code de l'application. Spécification : voir le document « Démarches partagées entre instances ».
 
-**Version 0.18.0** (voir [CHANGELOG.md](CHANGELOG.md)) (0.4.2 : champ « lien vers un dossier » traduit d’une instance à l’autre. 0.4.3–0.4.4 : types de champ masqués dans l’éditeur via `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, par défaut `france_connect,rna,rnf,annuaire_education,epci` ; valeur vide = tout afficher).
+Historique des versions, avec ce que chaque mise à jour demande de faire : [CHANGELOG.md](CHANGELOG.md).
 
 Description de l'API : [docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3.1, à ouvrir dans https://editor.swagger.io).
 Une description par rôle, versionnée par la version du protocole et tirée de celle-ci par `rake openapi:instances` :
 [instance A, origine](docs/openapi-instance-a-1.7.yaml) et [instance B, réplique](docs/openapi-instance-b-1.7.yaml)
 (protocole 1.7, gem 0.19.0 et suivantes). Les versions précédentes restent dans `docs/` (1.6 : gem 0.18.0, 1.5 : gem 0.15.1 à 0.17.0, 1.4 : gem 0.14.0, 1.3 : gem 0.13.0, 1.2 : gem 0.12.x).
 
-- Lot 1 (socle) : appairage des instances, authentification signée, API REST inter-instances, outbox et inbox d'événements.
-- Lot 2 (démarche) : page « Partage » d'une démarche, création de la réplique sur l'instance partenaire,
-  propagation des publications et des modifications de la démarche.
+## Ce qui est synchronisé
 
-- Lot 3a (dossiers) : un dossier déposé sur l'une des instances apparaît sur l'autre, avec son demandeur,
-  ses champs, ses annotations privées, ses pièces jointes et ses zones de carte. Ses changements d'état
-  (passage en instruction, acceptation, refus, classement sans suite, retour en construction) et sa
-  motivation sont recopiés dans les deux sens.
+| Objet | De l'origine (A) vers la réplique (B) | De B vers A |
+| --- | --- | --- |
+| Démarche | formulaire et ses versions, annotations privées, paramètres, service, zones, groupes d'instructeurs et coordonnées, étiquettes, modèles de courriels et d'attestation, logo, notice, référentiels, publication, clôture, réouverture | rien : la réplique est en consultation |
+| Dossier | demandeur, champs, annotations privées, pièces jointes, zones de carte, état, motivation, historique des décisions, justificatif et attestation, étiquettes, archivage, corbeille, transfert, demandes de correction, personnes invitées, prolongation de conservation | la même chose |
+| Échanges | messagerie, avis d'experts, avec leurs pièces jointes | la même chose |
 
-- 0.3.1 : messagerie (messages et leurs pièces jointes, suppressions) et historique des décisions
-  (traitements) recopiés dans les deux sens ; date d'expiration recalculée sur la copie.
+Règles :
 
-- 0.3.3 : clôture, dépublication et réouverture d'une démarche reproduites sur l'autre instance, quel que
-  soit le côté. Motif et précisions recopiés ; les e-mails de clôture aux usagers restent à envoyer depuis une seule instance.
+- **Conflit** : si un même dossier est modifié en même temps des deux côtés, la version de l'origine l'emporte ; les nouveaux
+  messages, avis et invités de la réplique sont gardés. Exception : une décision rendue sur la réplique est gardée si
+  l'origine n'a changé entre-temps que des étiquettes, des annotations privées ou l'archivage.
+- **Réplique en consultation** : les écritures d'administration, du manager et de l'API GraphQL sur la démarche sont refusées.
+  Restent possibles les instructeurs des groupes, les experts, les exports et les archives.
+- **Décisions automatiques** (SVA/SVR, démarche déclarative) : prises par l'origine seulement.
+- **Fichiers** : JPEG, PNG, PDF et texte, 8 Mo au plus. Les autres sont refusés au dépôt sur une démarche partagée. Aucun
+  fichier n'est poussé : l'instance qui reçoit une image vient chercher ses fichiers, puis contrôle taille, empreintes et type.
+- **Adresse e-mail d'un usager** changée : ses dossiers partagés repartent avec l'ancienne adresse et la nouvelle. L'autre
+  instance ne modifie aucun compte.
+- **Propres à chaque instance** : liste des experts, instructeurs des groupes, suivi des dossiers, jetons API Entreprise et API
+  Particulier, webhooks, retraits d'administrateurs.
 
-- 0.4.0 (lot 4) :
-  - avis d'experts (demande, réponse, pièces jointes, rappel, révocation) dans les deux sens ; l'expert est
-    rattaché à la démarche sur l'instance qui reçoit (compte créé au besoin, sans mot de passe utilisable) ;
-  - annotations privées envoyées dès leur enregistrement, même sans autre action sur le dossier ;
-  - étiquettes du dossier (rapprochées par leur nom), archivage, corbeille, transfert à un autre usager,
-    demandes de correction et attentes de réponse ;
-  - justificatif de décision et attestation PDF (celle de l'instance qui a décidé, sans régénération) ;
-  - démarche : étiquettes, modèles d'e-mails, modèles d'attestation (avec logo et signature), logo, notice
-    et délibération, envoyés par l'instance d'origine.
-- Lot 5 (paramètres de la démarche) : date de clôture automatique, notification des usagers à la clôture,
-  affichage du délai d'instruction, modification des dossiers par les instructeurs, zones (rapprochées
-  par acronyme), étiquettes de catégorie, message affiché après le dépôt, référentiels externes des champs
-  (lignes comprises ; valeurs des listes déroulantes retraduites), coordonnées des groupes d'instructeurs.
+Le partage d'une démarche qui a déjà des dossiers et l'arrêt d'un partage ne sont pas pris en charge.
 
-- 0.6.0 (revue de code) : contrôles renforcés sur ce que l'instance partenaire envoie, anti-rejeu des jetons,
-  nouveaux essais automatiques en cas de panne passagère, pièces jointes transférées en flux, images de dossier
-  construites en quelques requêtes et non renvoyées si elles n'ont pas changé, tâches d'exploitation
-  (`deliver_pending`, `purge`), banc d'essai automatisé. Protocole inchangé : une 0.6.0 dialogue avec une 0.5.0.
-
-- 0.7.0 : règles décidées le 2026-12-10.
-  - **Réplique en consultation** : sur l'instance qui reçoit la démarche, toute modification de la démarche par un
-    administrateur est refusée (paramétrage, formulaire, modèles, groupes, publication, clôture, réouverture, clonage).
-    Restent possibles : instructeurs des groupes et réaffectation de dossiers, experts, exports et archives
-    (réglable par `DS_FEDERATION_REPLICA_ADMIN_ALLOWED`, `none` = aucune exception).
-  - **Conflits** : si un même dossier est modifié en même temps sur les deux instances, la version de l'instance
-    d'origine l'emporte. L'image écartée de la réplique ne laisse que ses nouveaux messages et avis.
-  - La clôture, la dépublication et la réouverture ne partent plus que de l'instance d'origine.
-
-- 0.8.0 : API des fichiers revue (règles du 2026-12-10).
-  - Tous les points d'accès des fichiers sous `/api/file/` (`DS_FEDERATION_FILE_MOUNT_PATH`), en deux appels :
-    métadonnées (JSON), puis contenu (corps brut, sans multipart).
-  - Aucun fichier n'est poussé : l'instance qui reçoit une image vient chercher ses fichiers. B ne peut rien
-    envoyer à A ; A récupère chez B ce que B annonce. Aucun point d'accès n'accepte de fichier en entrée.
-  - Seuls les fichiers JPEG, PNG, PDF et texte de 8 Mo au plus sont échangés. Les autres (Word, tableur, ZIP…)
-    restent sur l'instance où ils ont été déposés et sont listés sur la page Partage de l'autre instance.
-  - Intégrité : taille, MD5, SHA-256 et type réel du contenu vérifiés ; en cas d'écart, nouvel essai puis motif affiché.
-  - Protocole 1.1 : les deux instances doivent passer en 0.8.0 ensemble (l'ancien `/api/federation/blobs` est retiré).
-
-- 0.9.0 : mêmes règles pour les fichiers déposés dans l'interface, sur les démarches partagées (A et B).
-  - Pièces jointes des dossiers et des annotations privées, messagerie, avis d'experts, justificatif de décision :
-    JPEG, PNG, PDF ou texte, 8 Mo au plus, extension et contenu conformes. Sinon, le dépôt est refusé avec un
-    message (fr/en) à l'endroit habituel des erreurs de DS.
-  - Les indications du champ de dépôt (formats proposés, taille maximale) sont restreintes de la même façon,
-    sans modifier les réglages de la démarche.
-  - Seuls les nouveaux dépôts sont contrôlés : fichiers déjà présents, copies (clonage) et réplication ne le sont pas.
-  - Limites : le fichier est envoyé au stockage avant d'être refusé (DS supprime ensuite les fichiers non rattachés) ;
-    les natures imposées par DS (titre d'identité…) gardent leurs propres règles en plus.
-  - `DS_FEDERATION_UPLOAD_POLICY=off` désactive ce contrôle.
-
-- 0.10.0 : API GraphQL de DS.
-  - Les mutations des dossiers (statut, messages, étiquettes, annotations, archivage…) sont synchronisées comme
-    les actions faites dans l'interface : la gem s'accroche aux modèles, pas aux écrans.
-  - Sur une réplique, les mutations qui modifient la démarche (publication, paramètres, administrateurs, groupes,
-    webhooks) sont refusées. La gestion des instructeurs des groupes reste permise.
-  - Sur l'origine, une création ou modification de groupe d'instructeurs part tout de suite ; un groupe renommé
-    est renommé sur la réplique.
-
-- 0.11.0 : changement d'adresse e-mail d'un usager.
-  - Adresse changée ou comptes fusionnés : ses dossiers partagés partent tout de suite, avec l'ancienne adresse.
-  - 0.11.1 : l'autre instance ne modifie aucun compte (identité gérée par le fournisseur de connexion, Keycloak) :
-    le dossier reste au même compte local, la nouvelle adresse étant retenue comme alias. Un vrai transfert à une
-    autre personne change toujours le propriétaire.
-  - 0.11.2 : le changement d'adresse depuis le profil DN est refusé sur chaque instance (adresse gérée par Keycloak).
-
-Volontairement non synchronisés : modifications faites sur la réplique de la démarche, liste des experts et rattachement des instructeurs aux groupes (propres à chaque instance), suivi des dossiers par les instructeurs. Partage d'une démarche ayant déjà des dossiers et arrêt du partage : lot suivant.
-
-## Dossiers (lot 3a)
+## Dossiers
 
 La gem suit les événements métier des dossiers (`Dossier#emit_webhook_event` : dépôt, modification,
 passage en instruction, décisions…). À chacun, l'instance où l'action a eu lieu envoie une image complète
@@ -102,7 +46,7 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 - Seuls les champs validés (flux `main`) sont recopiés ; une modification en cours non soumise reste locale.
 - Les pièces jointes sont récupérées sur l'instance d'origine (`GET /api/files/:jeton`, contenu seul, décrit par l'annonce de
   l'image), vérifiées par leur taille, leurs empreintes et leur type, et réutilisées si elles n'ont pas changé.
-- Un événement refusé ne retient que son dossier (0.18.0), et l'image suivante du même dossier le remplace ;
+- Un événement refusé ne retient que son dossier, et l'image suivante du même dossier le remplace ;
   nouvel essai à la main : `bin/rails 'ds_federation:retry[<shared_id>]'` ou le manager.
 - Messagerie : chaque message reçoit un identifiant partagé ; l'instance réceptrice ajoute les messages
   inconnus et met à jour les autres, sans e-mail. Un instructeur inconnu de l'instance réceptrice y est
@@ -120,7 +64,7 @@ aucune attestation n'est générée sur la copie, l'instance d'origine de l'acti
 - Pour renvoyer tous les dossiers déposés d'une démarche (après une mise à jour de la gem) :
   `bin/rails 'ds_federation:resync_dossiers[<shared_id>]'`.
 
-## Partager une démarche (lot 2, page revue en 0.12.0)
+## Partager une démarche
 
 1. Appairer les deux instances (voir plus bas).
 2. Dans le manager de A, ouvrir la fiche de l'administrateur et cliquer sur « Autoriser le partage de démarches »
@@ -151,9 +95,9 @@ synchronisé sur A est envoyée à B, qui l'applique dans l'ordre.
 Limites :
 
 - seule l'instance d'origine diffuse le paramétrage ; sur la réplique, l'administration de la démarche est en
-  consultation (0.7.0). Non couvert : les modifications faites par l'API GraphQL de DS avec un jeton administrateur ;
+  consultation. Les mutations de l'API GraphQL qui modifient la démarche y sont refusées aussi ;
 - sur la réplique, le service de la démarche (modification, suppression, remplacement par un autre service) et
-  les écritures du manager sur la démarche sont aussi refusés (0.16.0). Sur A, un service modifié est renvoyé à B
+  les écritures du manager sur la démarche sont aussi refusés. Sur A, un service modifié est renvoyé à B
   pour chaque démarche partagée qui l'utilise. Un service créé sur B puis utilisé par une réplique n'est plus
   modifiable sur B ;
 - restent propres à chaque instance : jetons API Particulier et API Entreprise, adresse du webhook, retraits
@@ -162,7 +106,7 @@ Limites :
   par défaut s'il est vide) ;
 - une démarche ayant déjà des dossiers déposés ne peut pas être partagée ;
 - si l'adresse de la démarche est déjà prise sur B, la réplique est publiée sous `<adresse>-partagee` ;
-- un dossier modifié au même moment sur les deux instances : la version de l'instance d'origine l'emporte (0.7.0) ;
+- un dossier modifié au même moment sur les deux instances : la version de l'instance d'origine l'emporte ;
   les nouveaux messages et avis de la réplique sont gardés, ses autres changements sont perdus.
 
 En cas d'erreur, la page « Partage » affiche les événements refusés. Les autres dossiers continuent, sauf
@@ -170,21 +114,23 @@ si l'événement refusé est l'image de la démarche : les dossiers arrivés apr
 
 ## Ce que la gem change dans Démarches Numériques
 
+Liste complète, pour les quatre gems : [MODIFICATIONS_DN.md](../MODIFICATIONS_DN.md).
+
 - **Gemfile** : une ligne. C'est la seule modification du code.
-- **Base de données** : 7 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
+- **Base de données** : 8 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
 - **Routes** : l'API est montée automatiquement sous `/api/federation`, uniquement si `DS_FEDERATION_ENABLED=true`.
 - **Jobs** : file Sidekiq `default` (déjà écoutée par Démarches Numériques).
-- **Pages** (0.12.0) : carte « Partage » insérée dans la gestion d'une démarche (avant « Autres paramètres »),
+- **Pages** : carte « Partage » insérée dans la gestion d'une démarche (avant « Autres paramètres »),
   badge après le titre dans la liste des démarches de l'administrateur, badge à côté de l'état de la démarche
   (helper `procedure_badge`, côté instructeur et expert), champ « Partage de démarches » sur la fiche administrateur du
   manager (tableau de bord Administrate). Sans modifier les vues de DN : si un repère disparaît après une montée de
   version, l'élément n'est pas affiché et un avertissement est journalisé.
-- **Validations** (0.9.0) : contrôle des fichiers déposés ajouté aux pièces jointes des dossiers, de la messagerie,
+- **Validations** : contrôle des fichiers déposés ajouté aux pièces jointes des dossiers, de la messagerie,
   des avis et au justificatif de décision, pour les démarches partagées seulement ; indications des champs de dépôt.
 
 Si `DS_FEDERATION_ENABLED` n'est pas à `true`, la gem ne monte aucune route et ne pose aucun point d'accroche.
 
-Variables facultatives (0.6.0) :
+Variables facultatives :
 
 | Variable | Défaut | Rôle |
 | --- | --- | --- |
@@ -195,20 +141,10 @@ Variables facultatives (0.6.0) :
 | `DS_FEDERATION_PURGE_DAYS` | `90` | Âge, en jours, des journaux d'échange supprimés chaque nuit ; `0` = jamais |
 | `DS_FEDERATION_ALERT_EMAILS` | (vide) | Destinataires des alertes, séparés par des virgules ; vide = tous les super-admins, `none` = aucun courriel |
 | `DS_FEDERATION_ALERT_DELAY_HOURS` | `2` | Attente, en heures, au bout de laquelle un envoi ou une réception est signalé |
-| `DS_FEDERATION_PROFILE_EMAIL_CHANGE` | `blocked` | Changement d'adresse e-mail depuis le profil DN refusé (adresse gérée par Keycloak) ; `allowed` pour le permettre. Actif même fédération désactivée |
 | `DS_FEDERATION_REPLICA_GRAPHQL_ALLOWED` | (vide) | Mutations GraphQL de démarche encore permises sur une réplique (noms séparés par des virgules, par ex. `webhookCreer`) |
 | `DS_FEDERATION_REPLICA_ADMIN_ALLOWED` | instructeurs, experts, exports | Écritures permises sur une réplique (expressions régulières sur le chemin après `/admin/procedures/<id>`, séparées par des virgules ; `none` = aucune) |
 
-## Rattrapage après la 0.11.3
-
-Entre la 0.6.0 et la 0.11.2, aucune image ne partait (voir CHANGELOG). Sur l'instance d'origine (A) :
-
-```bash
-bin/rails runner 'DsFederation::SharedProcedure.where(origin_instance_id: nil).active.find_each { DsFederation::Publisher.procedure_changed(_1.procedure, "procedure.revision_published", dedupe: false); DsFederation::DeliverJob.perform_now(_1.id) }'
-bin/rails "ds_federation:resync_dossiers[sp_...]"   # pour chaque démarche partagée, sur A puis sur B
-```
-
-## Suivi des dossiers reçus (0.19.0)
+## Suivi des dossiers reçus
 
 - **Pastilles des instructeurs** : dépôt, modification, message, annotation, avis, correction ou réponse attendue venus de
   l'autre instance, selon les préférences de chacun. Aucun courriel immédiat ; le récapitulatif périodique de DN les compte.
@@ -221,25 +157,25 @@ bin/rails "ds_federation:resync_dossiers[sp_...]"   # pour chaque démarche part
 - **Modifications simultanées** : la page « Partage » de l'instance d'origine liste les dossiers concernés et les parties
   qui différaient (formulaire, état, étiquettes…), jamais leur contenu.
 
-## Exploitation (0.6.0)
+## Exploitation
 
 - **Serveur web** : les envois d'événements contiennent des images de dossiers. Sur chaque instance, autoriser des corps
   d'au moins 5 Mo sur `/api/federation` (nginx : `client_max_body_size 10m;` dans le bloc concerné). Si le serveur répond
   quand même 413, l'émetteur renvoie les événements un par un.
-- **Tâches planifiées** (0.18.0) : la gem ajoute deux tâches à celles de DN. Rien à mettre dans une crontab, mais
+- **Tâches planifiées** : la gem ajoute deux tâches à celles de DN. Rien à mettre dans une crontab, mais
   `bin/rails jobs:schedule` doit être lancé après la mise à jour, comme pour les tâches de DN.
   - Toutes les heures (`Cron::DsFederationHourlyJob`) : relance ce qui attend, puis alerte.
   - Chaque nuit à 3 h 40 (`Cron::DsFederationNightlyJob`) : compare les deux instances et supprime les journaux
     d'échange de plus de 90 jours (`DS_FEDERATION_PURGE_DAYS`), qui contiennent des dossiers complets.
-- **Comparaison nocturne** (0.18.0) : chaque instance envoie d'abord les changements qui ne seraient jamais partis, puis
+- **Comparaison nocturne** : chaque instance envoie d'abord les changements qui ne seraient jamais partis, puis
   un relevé (identifiant partagé et empreinte de chaque dossier). L'autre redemande les dossiers absents ; pour un dossier
   différent, la réplique redemande l'image de l'origine. Un écart qui reste après ce renvoi est signalé. À la demande :
   `bin/rails 'ds_federation:reconcile[<shared_id>]'`.
-- **Supervision** (0.18.0) : page « Démarches partagées » du manager (`/manager/demarches_partagees`), pour réessayer,
+- **Supervision** : page « Démarches partagées » du manager (`/manager/demarches_partagees`), pour réessayer,
   comparer, redemander une image ou écarter un événement refusé.
-- **Alertes** (0.18.0) : un courriel dès qu'un problème apparaît, puis un par jour tant qu'il en reste, à tous les
+- **Alertes** : un courriel dès qu'un problème apparaît, puis un par jour tant qu'il en reste, à tous les
   super-admins ou à `DS_FEDERATION_ALERT_EMAILS`. Il ne contient que des numéros de démarche et des nombres.
-- Une image impossible à construire est notée et refaite une minute plus tard, puis toutes les heures (0.18.0).
+- Une image impossible à construire est notée et refaite une minute plus tard, puis toutes les heures.
 - `bin/rails ds_federation:status` affiche aussi le nombre d'événements en attente, en échec et refusés.
 - Panne passagère à la réception (instance d'origine injoignable pendant le téléchargement d'une pièce jointe) :
   l'événement reste en attente et l'application reprend seule, avec des délais croissants (environ une semaine).
@@ -271,7 +207,7 @@ DS_FEDERATION_API_URL=http://localhost:3000/api/federation          # URL publiq
 DS_FEDERATION_PRIVATE_KEY="-----BEGIN EC PRIVATE KEY-----\n...\n-----END EC PRIVATE KEY-----"   # ligne donnée par keys:generate
 ```
 
-### Passerelle WSO2 (0.14.0)
+### Passerelle WSO2
 
 Chaque instance est derrière sa propre passerelle WSO2, avec sa propre adresse et son propre basic. Sur chaque
 instance, on règle **la passerelle de l'autre** (celle qu'elle appelle) et **ses propres adresses publiques** :
@@ -325,11 +261,11 @@ affiche sur l'autre instance. Un partenaire déjà approuvé dont la clé ou l'a
 | Méthode et chemin | Authentification | Rôle |
 | --- | --- | --- |
 | `GET /instance` | aucune | Identifiant, version du protocole, clés publiques (JWKS) |
-| `GET /health` | aucune (passerelle WSO2 seulement) | État de santé pour la passerelle : `{"status":"ok"}` (200) ou `{"status":"ko"}` (503), avec `Content-Length` (0.15.0) |
+| `GET /health` | aucune (passerelle WSO2 seulement) | État de santé pour la passerelle : `{"status":"ok"}` (200) ou `{"status":"ko"}` (503), avec `Content-Length` |
 | `POST /ping` | jeton signé | Test d'appairage |
 | `POST /shared_procedures` | jeton signé | Création de la réplique d'une démarche (`shared_id`, `snapshot`) |
 | `GET /shared_procedures/:shared_id` | jeton signé | Numéro et adresse de la démarche sur cette instance (1.2) |
-| `GET /api/files/:jeton` | jeton signé | Contenu brut d'un fichier annoncé dans une image (hors préfixe `/api/federation`, 0.13.0 ; à l'adresse `files_url` annoncée, 0.14.0) |
+| `GET /api/files/:jeton` | jeton signé | Contenu brut d'un fichier annoncé dans une image (hors préfixe `/api/federation` ; à l'adresse `files_url` annoncée) |
 | `POST /shared_procedures/:shared_id/events` | jeton signé | Réception d'un lot d'événements (100 au plus) |
 | `GET /shared_procedures/:shared_id/events?after=N` | jeton signé | Rattrapage : événements émis après la séquence N |
 
@@ -339,7 +275,7 @@ valable 5 minutes, lié à la méthode, au chemin et à l'empreinte SHA-256 du c
 Réponses de `POST .../events` : pour chaque événement `accepted`, `duplicate` ou `rejected` ;
 HTTP 409 avec `expected_sequence` si un trou de séquence est détecté.
 
-## Essais automatisés (0.6.0)
+## Essais automatisés
 
 Le dossier `test/` contient un banc d'essai autonome : une application Rails minimale, PostgreSQL et un faux schéma
 de Démarches Numériques (seulement les tables utiles aux dossiers). Il vérifie l'authentification, la réception,
@@ -352,7 +288,7 @@ bundle install
 DS_FEDERATION_TEST_DATABASE_URL=postgres://postgres@localhost/ds_federation_test bundle exec rake test
 ```
 
-## Tests fonctionnels dans Démarches Numériques (0.12.1)
+## Tests fonctionnels dans Démarches Numériques
 
 Le dossier `spec/system/` contient des tests de bout en bout joués dans le vrai Démarches Numériques, sur le modèle
 de ses propres tests système (`spec/system`, RSpec + Capybara) : vraies pages, vrais modèles, vraies routes, base de
@@ -362,7 +298,7 @@ Le processus de test joue l'instance A (`instance-a.test`, partage activé) ; l'
 ce que A envoie à B est intercepté (WebMock) et enregistré, ce que B envoie à A est une vraie requête signée avec la
 clé de B, jouée sur l'API de A. Les tables de la gem sont créées dans la base de test de DN si elles manquent.
 
-Parcours couverts (46 scénarios, 10 fichiers) :
+Parcours couverts :
 
 - `partage_demarche_spec.rb` : carte et page « Partage », droit de partage dans le manager, brouillon (partage
   activé puis désactivé), publication depuis l'écran de DN avec création de la réplique sur B, refus de B puis
@@ -375,16 +311,18 @@ Parcours couverts (46 scénarios, 10 fichiers) :
   fichier Word refusé au dépôt, fichiers de B récupérés par A (Word écarté et signalé sur la page « Partage ») ;
 - `etiquettes_et_cloture_spec.rb` : étiquettes dans les deux sens, clôture faite sur A envoyée à B, clôture et
   réouverture venues de B, clôture refusée à l'administrateur de la réplique ;
-- `regles_et_gardes_spec.rb` : conflit (l'instance d'origine l'emporte, le message de B est gardé), changement
-  d'adresse refusé dans le profil, adresse changée chez le fournisseur de connexion dans les deux sens, API GraphQL
-  (refus sur la réplique, modification envoyée depuis l'origine), types de champ masqués dans l'éditeur ;
+- `regles_et_gardes_spec.rb` : conflit (l'instance d'origine l'emporte, le message de B est gardé), adresse
+  changée chez le fournisseur de connexion dans les deux sens, API GraphQL (refus sur la réplique, modification envoyée
+  depuis l'origine) ;
+- `langue_spec.rb` : page « Partage », badges et refus en anglais ;
+- `accroches_spec.rb` : chaque point d'accroche existe dans la version de DN installée ;
 - `depot_usager_spec.rb` : dépôt par l'usager, sur l'origine et sur la réplique, et réponse dans la messagerie ;
 - `decisions_et_suivi_spec.rb` : acceptation, refus, classement sans suite, annotation privée, demande de correction,
   archivage et corbeille ; décision de B affichée à l'usager de A sans second e-mail ;
 - `revisions_et_erreurs_spec.rb` : nouvelle version publiée dans les deux sens, événement refusé affiché sur la page
   « Partage » sans arrêter les autres ;
 - `exploitation_spec.rb` : pannes isolées par dossier, envois refaits, comparaison nocturne, supervision, alertes et tâches
-  planifiées (0.18.0) ;
+  planifiées ;
 - `fiabilite_spec.rb` : un scénario par défaut corrigé en 0.17.0 (titres d'identité, images réécrites, 401, décisions
   automatiques, conflit avec une décision, dossier supprimé, contournement du verrou, changement de clé) ;
 - `confort_spec.rb` : pastilles, recherche, invités, conservation, courriels d'expiration, page des conflits ;
@@ -410,6 +348,11 @@ Un seul fichier : `bundle exec rspec --options vendor/ds_federation/spec/dn.rspe
 Les scénarios passent par le pilote `rack_test` (sans navigateur), comme les tests système de DN qui ne demandent pas
 de JavaScript.
 
+## Intégration continue
+
+`.github/workflows/gems.yml` joue, sur chaque pull request qui touche `vendor/` ou le `Gemfile`, les tests de chaque gem,
+les trois principales ensemble, le banc d'essai et RuboCop (`vendor/.rubocop.yml` : règles de DN, moins quelques exceptions expliquées).
+
 ## Comportements vérifiés (deux instances Rails 8.1 locales)
 
 - appairage et ping signé ; refus tant que l'autre côté n'a pas approuvé (401) ;
@@ -423,16 +366,16 @@ de JavaScript.
 
 | Chemin | Contenu |
 | --- | --- |
-| `lib/ds_federation/engine.rb` | Engine, montage des routes, points d'accroche (vides au lot 1) |
+| `lib/ds_federation/engine.rb` | Engine, montage des routes, points d'accroche |
 | `lib/ds_federation/configuration.rb` | Variables d'environnement |
 | `lib/ds_federation/keys.rb`, `token.rb` | Clés ES256 et jetons signés |
 | `lib/ds_federation/client.rb` | Client HTTP signé vers une instance partenaire |
 | `app/models/ds_federation/` | Instance, SharedProcedure, SharedRecord, OutboxEvent, InboxEvent |
-| `lib/ds_federation/hooks.rb` | Points d'accroche sur `Procedure` (seul code qui connaît les classes internes) |
+| `lib/ds_federation/hooks.rb`, `hooks/` | Points d'accroche sur DN, par sujet : démarches, dossiers, fichiers, comptes |
 | `app/services/ds_federation/procedure_snapshot.rb` | Image complète d'une démarche |
 | `app/services/ds_federation/procedure_importer.rb` | Création et mise à jour de la réplique |
 | `app/services/ds_federation/sharing.rb`, `publisher.rb`, `applier.rb` | Partage, émission et application des événements |
-| `app/services/ds_federation/dossier_snapshot.rb`, `dossier_importer.rb` | Image d'un dossier et sa recopie |
+| `app/services/ds_federation/dossier_snapshot.rb`, `dossier_importer.rb`, `dossier_importer/` | Image d'un dossier et sa recopie, par sujet : demandeur, formulaire, messages, avis, décision |
 | `app/jobs/ds_federation/apply_job.rb` | Application ordonnée des événements reçus |
 | `app/controllers/ds_federation_admin/shares_controller.rb` | Page « Partage » |
 | `app/services/ds_federation/receiver.rb` | Réception idempotente et ordonnée |

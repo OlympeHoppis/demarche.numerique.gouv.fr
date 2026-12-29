@@ -16,7 +16,7 @@ module DsFederation
     }.freeze
 
     Row = Struct.new(:shared, :counts, keyword_init: true) do
-      def problems = counts.select { |_, count| count.positive? }
+      def problems = counts.filter { |_, count| count.positive? }
       def ok? = problems.empty?
     end
 

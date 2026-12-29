@@ -69,7 +69,8 @@ class ConflictsTest < FederationTest
     # …pendant que l'origine accepte : l'image de l'origine, faite sur l'ancien état, est appliquée quand même.
     later = snapshot.deep_dup
     later["attributes"]["state"] = "accepte"
-    later.merge!("state_id" => "A2", "base_state_id" => snapshot["state_id"])
+    later["state_id"] = "A2"
+    later["base_state_id"] = snapshot["state_id"]
     DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner, snapshot: later)
     assert_equal "accepte", copy.reload.state
   end

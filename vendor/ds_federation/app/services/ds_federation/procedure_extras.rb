@@ -56,7 +56,7 @@ module DsFederation
 
     # Valeurs lues par le modèle : authentication_data est chiffré avec la clé de chaque instance.
     def export_referentiel(ref)
-      attrs = REFERENTIEL_ATTRIBUTES.select { ref.has_attribute?(_1) }.to_h { [_1, ref.public_send(_1)] }
+      attrs = REFERENTIEL_ATTRIBUTES.filter { ref.has_attribute?(_1) }.index_with { ref.public_send(_1) }
       items = table?("referentiel_items") ? item_rows(ref.id).map { _1.slice("data", "option") } : []
       normalize(attrs.merge("items" => items))
     end
@@ -164,7 +164,7 @@ module DsFederation
 
     # Ne retire un référentiel que des champs qui peuvent en porter un.
     def referentiel_type?(rows)
-      rows.where(type_champ: %w[referentiel drop_down_list multiple_drop_down_list]).exists?
+      rows.exists?(type_champ: %w[referentiel drop_down_list multiple_drop_down_list])
     end
 
     def create_referentiel!(data)

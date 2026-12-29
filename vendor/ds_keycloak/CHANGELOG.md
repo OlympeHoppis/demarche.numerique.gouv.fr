@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+Aucune migration.
+
+- **Changement d'adresse depuis le profil DN refusé** : règle reprise de `ds_federation`. Réglage
+  `KEYCLOAK_PROFILE_EMAIL_CHANGE` (`blocked` par défaut, `allowed` pour permettre) ; l'ancien nom
+  `DS_FEDERATION_PROFILE_EMAIL_CHANGE` est encore lu. Le message suit la langue choisie dans DN.
+- Un test échoue si une version de DN retire un point d'accroche, un gabarit remplacé ou une adresse détournée.
+
 ## 0.3.0
 
 **Une migration** : `bin/rails ds_keycloak:install:migrations` puis `bin/rails db:migrate` (table `ds_keycloak_sessions`).

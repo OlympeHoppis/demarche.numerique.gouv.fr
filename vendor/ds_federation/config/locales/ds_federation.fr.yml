@@ -21,8 +21,123 @@ fr:
         attestation: "attestation"
         invites: "personnes invitées"
         extension: "durée de conservation"
-    profile_email_locked: "L’adresse e-mail de votre compte est gérée par votre fournisseur de connexion : elle ne peut pas être modifiée ici."
     replica_read_only: "Cette démarche est une réplique : elle se modifie uniquement sur son instance d’origine."
+    section_title: "Partage"
+    badges:
+      origin:
+        label: "Partagée"
+        title: "Démarche partagée avec une autre instance : les dossiers sont synchronisés"
+      replica:
+        label: "Partagée (réplique)"
+        title: "Réplique d'une démarche d'une autre instance : les dossiers sont synchronisés"
+      planned:
+        label: "Partage prévu"
+        title: "Le partage sera effectif à la publication de la démarche"
+    replica_guard:
+      procedure: "Cette démarche est une réplique : elle se modifie uniquement sur son instance d'origine. Ici, l'administration est en consultation."
+      service: "Ce service est celui d'une démarche partagée reçue d'une autre instance : il se modifie uniquement sur l'instance d'origine de la démarche."
+    sharing:
+      already_shared: "cette démarche est déjà partagée"
+      not_approved: "l'instance %{partner} n'est pas approuvée"
+      has_applications: "des dossiers ont déjà été déposés : le partage d'une démarche en cours n'est pas pris en charge"
+      refused: "l'instance %{partner} a refusé la réplique : %{detail}"
+      already_published: "cette démarche est déjà publiée"
+      cannot_cancel: "la démarche est publiée : son partage ne peut plus être désactivé"
+  ds_federation_admin:
+    shares:
+      show:
+        back: "Retour à la gestion de la démarche"
+        title: "Partage de la démarche"
+        origin:
+          title: "Démarche partagée avec %{partner}"
+          text: "Les publications et les modifications de cette démarche sont envoyées à %{partner}. Le partage ne peut pas être désactivé."
+        replica:
+          title: "Réplique d'une démarche de %{partner}"
+          text: "Cette démarche se gère depuis l'instance d'origine : ici, l'administration est en consultation (paramétrage, formulaire, publication, clôture). Seuls les instructeurs des groupes et les experts se gèrent localement. Les dossiers et leur instruction sont synchronisés dans les deux sens ; si un même dossier est modifié en même temps des deux côtés, la version de l'instance d'origine l'emporte. Les modifications écartées sont listées sur la page « Partage » de l'instance d'origine."
+        info:
+          title: "Informations de partage"
+          partner: "Instance partenaire"
+          remote_number: "Numéro de la démarche sur %{partner}"
+          unknown_number: "inconnu (instance partenaire injoignable ou trop ancienne)"
+          admin_url: "Gestion de la démarche sur %{partner}"
+          public_url: "Adresse de dépôt sur %{partner}"
+          origin: "Instance d'origine"
+          this_instance: "Cette instance (elle l'emporte en cas de conflit)"
+          shared_since: "Partagée depuis le"
+          shared_id: "Identifiant de partage"
+        new_window: "%{url} – nouvelle fenêtre"
+        sync:
+          title: "État de la synchronisation"
+          pending: "Événements en attente d'envoi : %{count}"
+          unsent: "Images impossibles à construire, réessayées toutes les heures : %{count}"
+          gaps: "Dossiers encore différents sur l'instance partenaire après un renvoi : %{count}"
+          http: "Liaison non chiffrée (http) avec l'instance partenaire : à réserver aux essais."
+          none: "aucun"
+          last_sent: "Dernier événement envoyé : n° %{number}"
+          last_received: "Dernier événement reçu : n° %{number}"
+        conflicts:
+          title: "Modifications simultanées"
+          text: "Ces dossiers ont été modifiés en même temps sur les deux instances. La version de cette instance a été gardée, celle de %{partner} écartée. Les nouveaux messages, avis et invités ont été repris. Les 20 dossiers les plus récents sont affichés."
+          caption: "Dossiers dont une modification faite sur %{partner} a été écartée"
+          application: "Dossier"
+          last_change: "Dernière modification écartée"
+          parts: "Parties différentes"
+          count_label: "Nombre"
+          unknown_parts: "non connues"
+        files:
+          title: "Fichiers non recopiés"
+          text: "Seuls les fichiers JPEG, PNG, PDF et texte de 8 Mo au plus sont échangés entre les instances."
+        errors:
+          received: "Réception n° %{number} (%{type}) : %{reason}"
+          sent: "Envoi n° %{number} (%{type}) : %{reason}"
+          title: "Erreurs de synchronisation"
+          text: "Les autres dossiers continuent d'être synchronisés, sauf si l'erreur porte sur la démarche elle-même. Un super-administrateur peut réessayer ou écarter un événement depuis le manager."
+        no_partner: "Aucune instance partenaire n'est appairée. Un super-admin doit d'abord appairer une instance (bin/rails ds_federation:instances:add)."
+        intro: "Une démarche partagée est recopiée à l'identique sur l'instance partenaire : formulaire, annotations, groupes instructeurs, service, modèles. Les dossiers déposés sur l'une ou l'autre instance, leur instruction et les avis d'experts sont ensuite synchronisés dans les deux sens."
+        no_right:
+          title: "Vous n'avez pas le droit d'activer le partage"
+          text: "Tout administrateur voit cette page, mais seuls ceux qui ont le droit de partage peuvent l'activer. Demandez-le à un super-administrateur. Un administrateur autorisé de cette démarche peut aussi l'activer."
+        form:
+          title: "Activer le partage"
+          "on": "Activé"
+          "off": "Désactivé"
+          label: "Partager cette démarche avec %{partner}"
+          the_partner: "l'instance partenaire"
+          hint: "Le partage sera effectif à la publication. Tant que la démarche n'est pas publiée, vous pouvez le désactiver ; après, il ne pourra plus être arrêté."
+          requested: "Partage activé le %{date}."
+          requested_by: "Partage activé par %{author} le %{date}."
+          submit: "Enregistrer"
+        failed:
+          title: "Le partage prévu a échoué à la publication"
+          no_replica: "La réplique n'a pas encore été créée sur %{partner}."
+          retry: "Réessayer le partage"
+        has_applications: "Cette démarche n'est pas partagée. Des dossiers y ont déjà été déposés : le partage d'une démarche en cours n'est pas pris en charge."
+        share_now:
+          text: "Cette démarche est publiée et n'est pas partagée. Aucun dossier n'y a encore été déposé : elle peut être partagée dès maintenant. Le partage ne pourra plus être arrêté."
+          confirm: "Partager cette démarche publiée ? Le partage ne pourra plus être arrêté."
+          submit: "Partager maintenant avec %{partner}"
+          chosen: "l'instance choisie"
+      tile:
+        title: "Partage avec une autre instance"
+        view: "Consulter"
+        configure: "Configurer"
+        badge:
+          origin: "Partagée"
+          replica: "Réplique"
+          planned: "Activé"
+          failed: "Échec du partage"
+          none: "Désactivé"
+        subtitle:
+          origin: "Avec %{partner}"
+          replica: "Gérée depuis %{partner}"
+          planned: "Effectif à la publication"
+          none: "Recopier la démarche sur une autre instance et synchroniser ses dossiers"
+      create:
+        no_right: "Vous n'avez pas le droit d'activer le partage. Demandez-le à un super-administrateur."
+        requested: "Partage activé : la démarche sera recopiée sur %{partner} à sa publication."
+        cancelled: "Partage désactivé : la démarche reste sur cette instance."
+        shared: "La démarche est maintenant partagée avec %{partner}."
+        failed: "Partage impossible : %{reason}"
   activerecord:
     errors:
       messages:

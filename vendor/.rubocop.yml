@@ -1,0 +1,27 @@
+# RuboCop pour les gems de vendor/, que la configuration de DN exclut.
+# Depuis la racine : bundle exec rubocop --config vendor/.rubocop.yml vendor/ds_*
+inherit_from: ../.rubocop.yml
+
+AllCops:
+  Exclude:
+    - '**/node_modules/**/*'
+
+# Les gems n'ont ni ApplicationRecord ni ApplicationJob à elles : leurs classes héritent de Rails.
+Rails/ApplicationRecord:
+  Enabled: false
+Rails/ApplicationJob:
+  Enabled: false
+# Les gems lisent aussi des lignes que DN masque (éléments supprimés), sur des modèles qu'elles ne modifient pas.
+DS/Unscoped:
+  Enabled: false
+# Horodatages des jetons et des identifiants : des secondes depuis 1970, sans fuseau.
+Rails/TimeZone:
+  Enabled: false
+# Compatibilité annoncée par chaque gemspec, plus large que la version de Ruby de DN.
+Gemspec/RequiredRubyVersion:
+  Enabled: false
+# Choix d'écriture des gems.
+Style/UnlessLogicalOperators:
+  Enabled: false
+Performance/CaseWhenSplat:
+  Enabled: false

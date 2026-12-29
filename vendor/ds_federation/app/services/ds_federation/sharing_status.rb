@@ -46,26 +46,23 @@ module DsFederation
 
     # Badge des listes. Les instructeurs ne voient que les démarches réellement partagées.
     def badge(kind, audience: :administrateur)
-      case kind
-      when :origin
-        Badge.new(label: "Partagée", css: "fr-badge--info", title: "Démarche partagée avec une autre instance : les dossiers sont synchronisés")
-      when :replica
-        Badge.new(label: "Partagée (réplique)", css: "fr-badge--info", title: "Réplique d'une démarche d'une autre instance : les dossiers sont synchronisés")
-      when :planned, :failed
-        return nil unless audience == :administrateur
+      return if kind.nil?
 
-        Badge.new(label: "Partage prévu", css: "", title: "Le partage sera effectif à la publication de la démarche")
-      end
+      # Un partage prévu qui a échoué reste « prévu » dans les listes ; la carte et la page « Partage » disent l'échec.
+      shared = kind.in?([:origin, :replica])
+      return if !shared && audience != :administrateur
+
+      key = shared ? kind : :planned
+      Badge.new(label: I18n.t("ds_federation.badges.#{key}.label"), css: shared ? "fr-badge--info" : "",
+                title: I18n.t("ds_federation.badges.#{key}.title"))
     end
 
     def badge_html(kind, audience: :administrateur, extra_class: nil)
       badge = badge(kind, audience:)
       return "".html_safe unless badge
 
-      ERB::Util.html_escape(badge.label).then do |label|
-        classes = ["fr-badge", "fr-badge--sm", "fr-badge--no-icon", badge.css, "ds-federation-badge", extra_class].compact.reject(&:empty?).join(" ")
-        %(<span class="#{classes}" title="#{ERB::Util.html_escape(badge.title)}">#{label}</span>).html_safe
-      end
+      classes = ["fr-badge", "fr-badge--sm", "fr-badge--no-icon", badge.css, "ds-federation-badge", extra_class].compact_blank
+      ActionController::Base.helpers.tag.span(badge.label, class: classes, title: badge.title)
     end
   end
 end

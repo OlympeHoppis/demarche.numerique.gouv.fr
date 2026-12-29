@@ -34,7 +34,7 @@ module DsFederationAdmin
 
     def create
       unless DsFederation::SharingRight.granted?(current_administrateur)
-        flash.alert = "Vous n'avez pas le droit d'activer le partage. Demandez-le à un super-administrateur."
+        flash.alert = t(".no_right")
         return redirect_to request.path
       end
 
@@ -43,23 +43,23 @@ module DsFederationAdmin
         if params[:share] == "1"
           partner = DsFederation::Instance.active.find(params.require(:instance_id))
           DsFederation::Sharing.request!(@procedure, partner, requested_by: current_administrateur.email)
-          flash.notice = "Partage activé : la démarche sera recopiée sur #{partner.identifier} à sa publication."
+          flash.notice = t(".requested", partner: partner.identifier)
         else
           DsFederation::Sharing.cancel_request!(@procedure)
-          flash.notice = "Partage désactivé : la démarche reste sur cette instance."
+          flash.notice = t(".cancelled")
         end
       when "retry"
         share_request = DsFederation::ShareRequest.find_by!(procedure_id: @procedure.id)
         DsFederation::Sharing.share!(@procedure, share_request.partner_instance)
-        flash.notice = "La démarche est maintenant partagée avec #{share_request.partner_instance.identifier}."
+        flash.notice = t(".shared", partner: share_request.partner_instance.identifier)
       when "share_now"
         partner = DsFederation::Instance.active.find(params.require(:instance_id))
         DsFederation::Sharing.share!(@procedure, partner)
-        flash.notice = "La démarche est maintenant partagée avec #{partner.identifier}."
+        flash.notice = t(".shared", partner: partner.identifier)
       end
       redirect_to request.path
     rescue DsFederation::Error, ActiveRecord::RecordNotFound, ActionController::ParameterMissing => e
-      flash.alert = "Partage impossible : #{e.message}"
+      flash.alert = t(".failed", reason: e.message)
       redirect_to request.path
     end
   end

@@ -51,6 +51,10 @@ module DsKeycloak
       end
     end
 
+    initializer "ds_keycloak.profile_email_guard" do |app|
+      app.middleware.use DsKeycloak::ProfileEmailGuard if DsKeycloak.enabled? && DsKeycloak.config.profile_email_change == "blocked"
+    end
+
     # Bloc FranceConnect des pages de DN remplacé par le bouton Keycloak (voir app/view_overrides).
     # Posé après les chemins de l'application pour passer devant ses vues.
     config.after_initialize do

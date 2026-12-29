@@ -16,7 +16,7 @@ module DsFederation
 
     # Heure jusqu'à laquelle attendre, ou nil si l'événement peut partir.
     def wait_until(event)
-      blobs = blobs_of(event.body).values.select { rewritable?(_1) }
+      blobs = blobs_of(event.body).values.filter { rewritable?(_1) }
       return nil if blobs.empty?
 
       attached_at = ActiveStorage::Attachment.where(blob_id: blobs.map(&:id)).group(:blob_id).maximum(:created_at)

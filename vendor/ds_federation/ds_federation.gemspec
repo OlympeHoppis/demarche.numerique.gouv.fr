@@ -13,6 +13,6 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir["{app,config,db,lib}/**/*", "README.md"]
 
-  spec.add_dependency "rails", ">= 7.1"
   spec.add_dependency "jwt", ">= 2.7", "< 4"
+  spec.add_dependency "rails", ">= 7.1"
 end

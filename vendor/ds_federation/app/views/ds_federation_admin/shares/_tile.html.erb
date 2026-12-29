@@ -1,17 +1,11 @@
 <%# Carte « Partage » de la gestion d'une démarche (insérée par DsFederation::AdminViews). %>
 <%
-  badge = case kind
-    when :origin then { label: "Partagée", variant: :info }
-    when :replica then { label: "Réplique", variant: :info }
-    when :planned then { label: "Activé", variant: :success }
-    when :failed then { label: "Échec du partage", variant: :error }
-    else { label: "Désactivé" }
-  end
+  variant = { origin: :info, replica: :info, planned: :success, failed: :error }[kind]
+  badge = { label: t(".badge.#{kind || :none}"), variant: }.compact
   subtitle = case kind
-    when :origin then "Avec #{shared.partner_instance.identifier}"
-    when :replica then "Gérée depuis #{shared.partner_instance.identifier}"
-    when :planned then "Effectif à la publication"
-    else "Recopier la démarche sur une autre instance et synchroniser ses dossiers"
+    when :origin, :replica then t(".subtitle.#{kind}", partner: shared.partner_instance.identifier)
+    when :planned then t(".subtitle.planned")
+    else t(".subtitle.none")
   end
 %>
 <%= render SettingsTileComponent.new(
@@ -20,6 +14,6 @@
   badge:,
   subtitle:
 ) do |tile| %>
-  <% tile.with_title_content("Partage avec une autre instance") %>
-  <% tile.with_action_content(kind.in?(%i[origin replica]) ? "Consulter" : "Configurer") %>
+  <% tile.with_title_content(t(".title")) %>
+  <% tile.with_action_content(kind.in?(%i[origin replica]) ? t(".view") : t(".configure")) %>
 <% end %>

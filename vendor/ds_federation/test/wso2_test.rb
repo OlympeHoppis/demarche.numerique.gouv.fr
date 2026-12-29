@@ -58,8 +58,10 @@ class Wso2Test < FederationTest
 
         token = "wso2-#{@token_calls.size}"
         @valid_tokens << token
-        return [200, { "Content-Type" => "application/json" },
-                JSON.generate(access_token: token, token_type: "Bearer", expires_in: @expires_in, scope: "default")]
+        return [
+          200, { "Content-Type" => "application/json" },
+          JSON.generate(access_token: token, token_type: "Bearer", expires_in: @expires_in, scope: "default"),
+        ]
       end
 
       bearer = headers["authorization"].to_s.delete_prefix("Bearer ")

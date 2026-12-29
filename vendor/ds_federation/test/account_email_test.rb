@@ -49,7 +49,7 @@ class AccountEmailTest < FederationTest
     DsFederation::Publisher.dossier_changed(@dossier, "application_submitted")
     replica_procedure, replica = replica!
     sd = "sd_#{SecureRandom.uuid}"
-    apply = ->(email, previous = nil) { DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner, snapshot: received(last_snapshot, sd, email, previous)) }
+    apply = -> (email, previous = nil) { DsFederation::DossierImporter.apply!(shared_procedure: replica, origin: @partner, snapshot: received(last_snapshot, sd, email, previous)) }
     apply.call("ancienne@example.org")
     owner = copy_owner(replica_procedure)
 

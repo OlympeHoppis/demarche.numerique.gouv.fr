@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Règles décidées pour les démarches partagées et garde-fous posés par la gem dans Démarches Numériques :
-# conflits (l'instance d'origine l'emporte), adresse e-mail gérée par le fournisseur de connexion,
-# API GraphQL sur une réplique, types de champ masqués dans l'éditeur.
+# conflits (l'instance d'origine l'emporte), adresse e-mail changée par le fournisseur de connexion,
+# API GraphQL sur une réplique.
 describe "Règles et garde-fous des démarches partagées" do
   let(:administrateur) { administrateurs.default }
   let(:instructeur) { administrateur.user.instructeur }
@@ -63,16 +63,6 @@ describe "Règles et garde-fous des démarches partagées" do
   end
 
   context "adresse e-mail des usagers" do
-    scenario "le changement d'adresse depuis le profil DN est refusé" do
-      login_as users.usager, scope: :user
-      visit profil_path
-      fill_in "user_email", with: "nouvelle-adresse@exemple.fr"
-      click_on "Changer mon adresse"
-
-      expect(page).to have_text("L’adresse e-mail de votre compte est gérée par votre fournisseur de connexion")
-      expect(users.usager.reload.email).to eq("usager@exemple.fr")
-    end
-
     scenario "adresse changée chez le fournisseur de connexion : B reçoit le dossier avec l'ancienne et la nouvelle adresse" do
       dossier = shared_dossier!
       previous = dossier.user.email
@@ -206,17 +196,5 @@ describe "Règles et garde-fous des démarches partagées" do
       updated = fake_partner.events.reverse.find { it["type"] == "procedure.updated" }
       expect(updated.to_json).to include("Aide aux associations sportives")
     end
-  end
-
-  scenario "éditeur du formulaire : les types de champ masqués (RNA, RNF, EPCI…) ne sont pas proposés" do
-    brouillon = create(:procedure, :with_type_de_champ, administrateur:)
-    login_as administrateur.user, scope: :user
-
-    visit champs_admin_procedure_path(brouillon)
-    html = page.html
-    expect(html).to include("Texte court")
-    expect(html).not_to include("RNA (Répertoire national des associations)")
-    expect(html).not_to include("RNF (Répertoire national des fondations)")
-    expect(html).not_to include("EPCI")
   end
 end

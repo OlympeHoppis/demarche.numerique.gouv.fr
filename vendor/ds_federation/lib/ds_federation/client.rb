@@ -109,7 +109,7 @@ module DsFederation
           if retry_unauthorized && res.code.to_i == 401
             retried = true
           else
-            block.call(res)
+            yield(res)
           end
         end
       end
@@ -144,7 +144,7 @@ module DsFederation
         if block
           http.request(req) do |res|
             Wso2.invalidate! if res.code.to_i == 401 && Wso2.enabled?
-            block.call(res)
+            yield(res)
           end
           return nil
         end

@@ -17,10 +17,10 @@ module DsFederation
   module UploadPolicy
     # Modèle DS => pièces jointes contrôlées.
     TARGETS = {
-      "Champs::PieceJustificativeChamp" => %i[piece_justificative_file],
-      "Commentaire" => %i[piece_jointe],
-      "Avis" => %i[piece_justificative_file introduction_file],
-      "Dossier" => %i[justificatif_motivation],
+      "Champs::PieceJustificativeChamp" => [:piece_justificative_file],
+      "Commentaire" => [:piece_jointe],
+      "Avis" => [:piece_justificative_file, :introduction_file],
+      "Dossier" => [:justificatif_motivation],
     }.freeze
 
     module_function
@@ -32,7 +32,7 @@ module DsFederation
         klass = class_name.safe_constantize
         next warn_missing(class_name) unless klass && klass < ActiveRecord::Base
 
-        attributes = attributes.select { klass.method_defined?(_1) }
+        attributes = attributes.filter { klass.method_defined?(_1) }
         next if attributes.empty?
 
         install_validation!(klass, attributes)
@@ -132,8 +132,8 @@ module DsFederation
     # Contenu du fichier : celui du fichier téléversé, ou celui déjà envoyé au stockage (envoi direct).
     def with_content(blob, attachable)
       io = case attachable
-           when Hash then attachable[:io]
-           else attachable.try(:tempfile) || attachable.try(:to_io)
+      when Hash then attachable[:io]
+      else attachable.try(:tempfile) || attachable.try(:to_io)
       end
       if io
         io.rewind if io.respond_to?(:rewind)
@@ -153,7 +153,7 @@ module DsFederation
       procedure_id = procedure_id_for(record)
       return false unless procedure_id
 
-      SharedProcedure.active.where(procedure_id:).exists?
+      SharedProcedure.active.exists?(procedure_id:)
     end
 
     def procedure_id_for(record)

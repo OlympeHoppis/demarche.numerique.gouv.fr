@@ -59,8 +59,8 @@ module DsFederation
         end,
         form: form(revision),
         labels: labels(procedure),
-        mail_templates: MAIL_TABLES.to_h { [_1, TableCopy.rows(_1, procedure.id).map { |r| TableCopy.export(r) }] }
-                                   .select { |table, _| TableCopy.table?(table) },
+        mail_templates: MAIL_TABLES.index_with { TableCopy.rows(_1, procedure.id).map { |r| TableCopy.export(r) } }
+          .filter { |table, _| TableCopy.table?(table) },
         attestation_templates: TableCopy.rows("attestation_templates", procedure.id).map do |row|
           TableCopy.export(row).merge("_files" => Files.describe("AttestationTemplate", row["id"], names: ATTESTATION_FILES))
         end,

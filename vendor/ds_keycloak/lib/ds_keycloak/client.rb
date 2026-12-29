@@ -62,7 +62,7 @@ module DsKeycloak
 
     # Jeton de déconnexion envoyé par Keycloak (OpenID Connect Back-Channel Logout 1.0, § 2.6). Renvoie ses claims.
     def verify_logout_token!(raw)
-      claims = JSON::JWT.decode(raw, jwks_for(raw), %i[RS256 RS384 RS512 PS256 PS384 PS512 ES256 ES384 ES512])
+      claims = JSON::JWT.decode(raw, jwks_for(raw), [:RS256, :RS384, :RS512, :PS256, :PS384, :PS512, :ES256, :ES384, :ES512])
       now = Time.current.to_i
       raise Error, "émetteur inattendu" if claims["iss"] != endpoints.fetch("issuer")
       raise Error, "destinataire inattendu" unless Array(claims["aud"]).include?(DsKeycloak.config.client_id)

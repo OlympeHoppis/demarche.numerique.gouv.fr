@@ -11,7 +11,8 @@ module DsFederation
   # l'élément n'apparaît pas et un avertissement est journalisé.
   module AdminViews
     # Les vues HAML de DN écrivent leurs attributs entre apostrophes (class='fr-h6'), les vues ERB entre guillemets.
-    SHOW_MARKER = %r{<h3 class=["']fr-h6["']>\s*Autres paramètres\s*</h3>}
+    # Titre de section dans la langue de la page : traduction de DN (« Autres paramètres », « Other settings »).
+    SHOW_MARKER_KEY = "administrateurs.procedures.show.other_settings"
     LIST_TITLE = %r{(<h3 class=["']card-title["']>\s*<a [^>]*href=["'][^"']*/admin/procedures/(\d+)["'][^>]*>.*?</a>)}m
     MANAGER_NAV_MARKER = %r{<a class=["']navigation__link["'][^>]*>\s*Sidekiq\s*</a>}
     LIST_MARKER = /class=["']card-title["']/
@@ -114,13 +115,14 @@ module DsFederation
       def inject_tile(html, tile)
         return html if tile.blank?
 
-        match = SHOW_MARKER.match(html)
+        heading = ERB::Util.html_escape(I18n.t(SHOW_MARKER_KEY, default: "Autres paramètres"))
+        match = %r{<h3 class=["']fr-h6["']>\s*#{Regexp.escape(heading)}\s*</h3>}.match(html)
         unless match
           Rails.logger.warn("[ds_federation] gestion de la démarche : section « Autres paramètres » introuvable, carte « Partage » non affichée")
           return html
         end
 
-        section = %(<h3 class="fr-h6">Partage</h3>\n<div class="fr-grid-row fr-grid-row--gutters fr-mb-5w">#{tile}</div>\n)
+        section = %(<h3 class="fr-h6">#{ERB::Util.html_escape(I18n.t("ds_federation.section_title"))}</h3>\n<div class="fr-grid-row fr-grid-row--gutters fr-mb-5w">#{tile}</div>\n)
         html.dup.insert(match.begin(0), section)
       end
 
@@ -146,7 +148,7 @@ module DsFederation
         return warn_missing("Administrateurs::ProceduresController") unless klass
 
         klass.prepend(ProceduresControllerHooks) unless klass < ProceduresControllerHooks
-        Hooks.send(:once, klass, :sharing_views) { klass.after_action :ds_federation_decorate_html, only: %i[index show] }
+        Hooks.send(:once, klass, :sharing_views) { klass.after_action :ds_federation_decorate_html, only: [:index, :show] }
       end
 
       def install_manager_controller!

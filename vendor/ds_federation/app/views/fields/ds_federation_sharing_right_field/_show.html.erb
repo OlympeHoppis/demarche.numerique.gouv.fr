@@ -3,7 +3,7 @@
   <% if field.granted? %>
     <p>
       <strong>Autorisé</strong>
-      depuis le <%= l(field.data.created_at, format: "%d/%m/%Y") %><%= " par #{field.data.granted_by}" if field.data.granted_by.present? %>.
+      depuis le <%= l(field.data.created_at.to_date, format: :short) %><%= " par #{field.data.granted_by}" if field.data.granted_by.present? %>.
     </p>
     <%= button_to "Retirer le droit de partage", ds_federation_manager_sharing_right_path(field.administrateur), method: :delete, class: "button button--danger",
       data: { confirm: "Retirer le droit de partage ? Les démarches déjà partagées le restent." } %>

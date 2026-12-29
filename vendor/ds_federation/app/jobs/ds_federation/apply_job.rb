@@ -23,8 +23,8 @@ module DsFederation
     retry_on Transient, wait: :polynomially_longer, attempts: TRANSIENT_ATTEMPTS do |job, error|
       id = job.arguments.first
       InboxEvent.where(shared_procedure_id: id, status: "received").where("rejection_reason LIKE ?", "#{RETRY_NOTE}%")
-                .where(created_at: ..1.day.ago)
-                .update_all(status: "rejected", rejection_reason: "abandon après #{TRANSIENT_ATTEMPTS} essais : #{error.message}".first(2000))
+        .where(created_at: ..1.day.ago)
+        .update_all(status: "rejected", rejection_reason: "abandon après #{TRANSIENT_ATTEMPTS} essais : #{error.message}".first(2000))
       perform_later(id, once: true)
     end
 
@@ -49,7 +49,7 @@ module DsFederation
     private
 
     def arrived_since?(shared_procedure)
-      shared_procedure.inbox_events.where(status: "received").where("sequence > ?", @cursor).exists?
+      shared_procedure.inbox_events.where(status: "received").exists?(["sequence > ?", @cursor])
     end
 
     # Renvoie le message de la dernière panne passagère rencontrée, ou nil.
@@ -154,7 +154,7 @@ module DsFederation
 
     def later_image(event)
       scope = InboxEvent.where(shared_procedure_id: event.shared_procedure_id, origin_instance_id: event.origin_instance_id, status: "received")
-                        .where("sequence > ?", event.sequence).order(:sequence)
+        .where("sequence > ?", event.sequence).order(:sequence)
       if event.dossier_shared_id
         scope.where("event_type LIKE 'dossier.%'").where("body #>> '{payload,snapshot,shared_id}' = ?", event.dossier_shared_id).first
       elsif event.procedure_image?

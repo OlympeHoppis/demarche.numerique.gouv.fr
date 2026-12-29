@@ -96,8 +96,10 @@ describe "Fiabilité de la synchronisation (0.17.0)" do
       stable_id = procedure.published_revision.type_de_champs.first.stable_id
       file = fake_partner.serve_file(name: "piece_justificative_file", filename: "cni.jpg", content: photo, content_type: "image/jpeg")
       snapshot["champs"].reject! { it["stable_id"].to_i == stable_id }
-      snapshot["champs"] << { "type" => "Champs::PieceJustificativeChamp", "stable_id" => stable_id, "private" => false,
-                              "attachments" => [file.merge("watermarked" => true)], }
+      snapshot["champs"] << {
+        "type" => "Champs::PieceJustificativeChamp", "stable_id" => stable_id, "private" => false,
+                              "attachments" => [file.merge("watermarked" => true)],
+      }
       send_from_partner(shared, ["dossier.application_submitted", { snapshot: }])
 
       blob = copies(replica).sole.champ_data.find { it.stable_id == stable_id }.piece_justificative_file.first.blob

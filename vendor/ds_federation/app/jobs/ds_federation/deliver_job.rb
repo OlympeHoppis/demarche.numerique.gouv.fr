@@ -70,7 +70,7 @@ module DsFederation
       # L'ordre est gardé : un événement qui attend ses fichiers retient les suivants.
       @wait_until = nil
       OutboxEvent.where(id: ids).order(:sequence).to_a.take_while { (@wait_until = AnnouncedFiles.wait_until(_1)).nil? }
-                 .each { AnnouncedFiles.refresh!(_1) }
+        .each { AnnouncedFiles.refresh!(_1) }
     end
 
     def deliver(shared_procedure, batch)
@@ -113,7 +113,7 @@ module DsFederation
       raise Client::Failure.new("trou de séquence persistant à n° #{expected}", status: 409) if @last_expected == expected
 
       @last_expected = expected
-      shared_procedure.outbox_events.where("sequence >= ?", expected).where(status: "delivered").update_all(status: "pending")
+      shared_procedure.outbox_events.where(sequence: expected..).where(status: "delivered").update_all(status: "pending")
       nil
     end
 

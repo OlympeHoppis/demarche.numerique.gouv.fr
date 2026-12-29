@@ -6,7 +6,7 @@ module DsFederation
   # connecter. Dossiers synchronisés avant la 0.19.0, dont le lieu de dépôt n'est pas connu : l'instance d'origine.
   # Les instructeurs, gérés par chaque instance, restent prévenus par la leur.
   module Expiration
-    GROUPINGS = %i[group_by_user_email group_by_tiers_email].freeze
+    GROUPINGS = [:group_by_user_email, :group_by_tiers_email].freeze
 
     module Mails
       GROUPINGS.each do |method|
@@ -33,7 +33,7 @@ module DsFederation
     def mailed_here(dossiers)
       records = SharedRecord.where(record_type: "Dossier").joins(:shared_procedure)
       elsewhere = records.where("ds_federation_shared_records.version_vector ->> 'deposited' = 'there'")
-                         .or(records.where("NOT jsonb_exists(ds_federation_shared_records.version_vector, 'deposited')")
+        .or(records.where("NOT jsonb_exists(ds_federation_shared_records.version_vector, 'deposited')")
                                     .where.not(ds_federation_shared_procedures: { origin_instance_id: nil }))
       dossiers.where.not(id: elsewhere.select(:record_id))
     end
@@ -49,7 +49,10 @@ module DsFederation
       return unless extended || reopened
 
       changes = { termine_close_to_expiration_notice_sent_at: nil }
-      changes.merge!(hidden_by_expired_at: nil, hidden_by_reason: nil) if dossier.hidden_by_expired_at
+      if dossier.hidden_by_expired_at
+        changes[:hidden_by_expired_at] = nil
+        changes[:hidden_by_reason] = nil
+      end
       dossier.update_columns(changes)
       return unless Notifications.available?
 

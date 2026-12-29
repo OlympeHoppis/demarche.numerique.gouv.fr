@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 0.20.0 (entretien, protocole 1.7 inchangé)
+
+Aucune migration, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre.
+
+- **Deux règles changent de gem**, parce qu'elles ne concernent pas le partage :
+  - changement d'adresse refusé depuis le profil : dans `ds_keycloak` 0.4.0 (`KEYCLOAK_PROFILE_EMAIL_CHANGE`), actif seulement
+    si Keycloak est réglé ;
+  - types de champ retirés de l'éditeur : dans `ds_offline` 0.2.0 (`DS_OFFLINE_TYPES_DE_CHAMP_RETIRES`), même sur une
+    instance reliée à Internet.
+  Les anciens noms, `DS_FEDERATION_PROFILE_EMAIL_CHANGE` et `DS_FEDERATION_HIDDEN_TYPE_CHAMPS`, sont encore lus.
+- **Page « Partage », carte, badges et messages de refus** en français et en anglais. En anglais, la carte ne s'affichait pas.
+- **Champ SIRET** : l'établissement recopié est réutilisé, et supprimé quand le numéro change. Avant, chaque réception en
+  laissait un de plus dans la base.
+- **Code** : recopie des dossiers et points d'accroche découpés par sujet ; compatibilité avec d’anciens noms de
+  tables et de classes de DN retirée.
+- **Tests** : la suite échoue si une version de DN retire un point d'accroche. Intégration continue propre aux gems.
+
 ## 0.19.0 (confort et complétude, protocole 1.7)
 
 Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. Mettre à jour B puis A le même jour : tant que l'autre
@@ -188,6 +205,15 @@ Aucune migration. Protocole inchangé (1.1).
   l'action) : depuis la 0.6.0, rien ne partait vers l'instance partenaire.
 - Banc d'essai : acronymes de DS reproduits et essai de chargement complet de la gem, qui échoue avec l'ancien nom.
 - Après la mise à jour : renvoyer l'image de la démarche et des dossiers (voir README, « Rattrapage »).
+
+Rattrapage après la 0.11.3 :
+
+Entre la 0.6.0 et la 0.11.2, aucune image ne partait (voir CHANGELOG). Sur l'instance d'origine (A) :
+
+```bash
+bin/rails runner 'DsFederation::SharedProcedure.where(origin_instance_id: nil).active.find_each { DsFederation::Publisher.procedure_changed(_1.procedure, "procedure.revision_published", dedupe: false); DsFederation::DeliverJob.perform_now(_1.id) }'
+bin/rails "ds_federation:resync_dossiers[sp_...]"   # pour chaque démarche partagée, sur A puis sur B
+```
 
 ## 0.11.2 (adresse e-mail non modifiable depuis le profil)
 

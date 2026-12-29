@@ -99,9 +99,9 @@ describe "Sessions et invitations Keycloak (0.3.0)", type: :request do
     it "le lien d'activation mène à Keycloak et n'ouvre pas de session par mot de passe" do
       instructeur = create(:instructeur, email: "agent@exemple.fr")
       token = instructeur.user.send(:set_reset_password_token)
-      expect {
+      expect do
         patch "/users/activate", params: { user: { reset_password_token: token, password: "un mot de passe très solide 2026" } }
-      }.not_to change { instructeur.user.reload.encrypted_password }
+      end.not_to change { instructeur.user.reload.encrypted_password }
       expect(response).to redirect_to("/keycloak/login")
       expect(signed_in?).to be(false)
 

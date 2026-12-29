@@ -26,12 +26,12 @@ module DsFederation
       inbox = InboxEvent.table_name
       snapshot_types = Publisher::PROCEDURE_SNAPSHOT_EVENTS.map { conn.quote(_1) }.join(", ")
 
-      sent = OutboxEvent.where(status: "delivered").where("delivered_at < ?", before)
+      sent = OutboxEvent.where(status: "delivered").where(delivered_at: ...before)
         .where("id NOT IN (SELECT DISTINCT ON (shared_procedure_id) id FROM #{outbox} " \
                "WHERE event_type IN (#{snapshot_types}) ORDER BY shared_procedure_id, sequence DESC)")
         .delete_all
 
-      received = InboxEvent.where(status: %w[applied ignored]).where("applied_at < ?", before)
+      received = InboxEvent.where(status: %w[applied ignored]).where(applied_at: ...before)
         .where("id NOT IN (SELECT DISTINCT ON (shared_procedure_id, origin_instance_id) id FROM #{inbox} " \
                "ORDER BY shared_procedure_id, origin_instance_id, sequence DESC)")
         .delete_all

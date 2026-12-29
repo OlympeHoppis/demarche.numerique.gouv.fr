@@ -62,7 +62,7 @@ module DsFederation
       end
 
       def shared_with_caller?(blob)
-        SharedProcedure.active.where(procedure_id: Files.procedure_ids_of(blob), partner_instance: current_instance).exists?
+        SharedProcedure.active.exists?(procedure_id: Files.procedure_ids_of(blob), partner_instance: current_instance)
       end
     end
   end

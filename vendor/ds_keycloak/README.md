@@ -66,6 +66,7 @@ Ne pas renseigner les variables FranceConnect (`FC_PARTICULIER_*`) ni ProConnect
 | `KEYCLOAK_SCOPES` | `openid email profile` | Portées demandées |
 | `KEYCLOAK_EXCLUSIVE` | `false` | `true` : Keycloak seule connexion (plus de mot de passe DN) |
 | `KEYCLOAK_PROVIDER_NAME` | `Keycloak` | Nom affiché sur le bouton |
+| `KEYCLOAK_PROFILE_EMAIL_CHANGE` | `blocked` | Changement d'adresse depuis le profil DN refusé, l'adresse étant gérée par Keycloak ; `allowed` : le permettre |
 | `KEYCLOAK_REQUIRE_VERIFIED_EMAIL` | `true` | `false` : accepter une adresse non vérifiée dans Keycloak (déconseillé) |
 | `KEYCLOAK_MFA_AMR_VALUES` | `mfa,otp,hwk` | Valeurs `amr` qui prouvent un double facteur |
 | `KEYCLOAK_MFA_ACR_VALUES` | — | Valeurs `acr` qui prouvent un double facteur |

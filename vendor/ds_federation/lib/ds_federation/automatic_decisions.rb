@@ -10,7 +10,7 @@ module DsFederation
   # Sur l'origine, un dossier reçu de la réplique est confié aux tâches de DN dès son arrivée.
   # Si l'origine est arrêtée, ces décisions attendent son retour.
   module AutomaticDecisions
-    GUARDS = %i[can_accepter_automatiquement? can_refuser_automatiquement? can_passer_automatiquement_en_instruction?].freeze
+    GUARDS = [:can_accepter_automatiquement?, :can_refuser_automatiquement?, :can_passer_automatiquement_en_instruction?].freeze
 
     module DossierGuards
       GUARDS.each do |guard|

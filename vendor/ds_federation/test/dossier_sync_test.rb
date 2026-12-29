@@ -53,7 +53,7 @@ class DossierSyncTest < FederationTest
 
     copy = Dossier.joins(:revision).find_by(procedure_revisions: { procedure_id: replica_procedure.id })
     assert_equal "en_construction", copy.state
-    assert_equal ["bonjour"], Champ.where(dossier_id: copy.id).pluck(:value)
+    assert_equal ["bonjour"], ChampData.where(dossier_id: copy.id).pluck(:value)
     assert_equal ["Premier message"], Commentaire.where(dossier_id: copy.id).pluck(:body)
     assert_equal 0, replica.outbox_events.count, "aucun renvoi pendant l'application"
   end
