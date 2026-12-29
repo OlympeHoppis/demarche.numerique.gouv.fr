@@ -114,8 +114,10 @@ si l'événement refusé est l'image de la démarche : les dossiers arrivés apr
 
 ## Ce que la gem change dans Démarches Numériques
 
+Liste complète, pour les quatre gems : [MODIFICATIONS_DN.md](../MODIFICATIONS_DN.md).
+
 - **Gemfile** : une ligne. C'est la seule modification du code.
-- **Base de données** : 7 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
+- **Base de données** : 8 nouvelles tables préfixées `ds_federation_`. Aucune table existante n'est modifiée.
 - **Routes** : l'API est montée automatiquement sous `/api/federation`, uniquement si `DS_FEDERATION_ENABLED=true`.
 - **Jobs** : file Sidekiq `default` (déjà écoutée par Démarches Numériques).
 - **Pages** : carte « Partage » insérée dans la gestion d'une démarche (avant « Autres paramètres »),
@@ -348,8 +350,8 @@ de JavaScript.
 
 ## Intégration continue
 
-`.github/workflows/gems.yml` joue, sur chaque pull request qui touche `vendor/` ou le `Gemfile`, les tests des trois gems,
-les trois ensemble, le banc d'essai et RuboCop (`vendor/.rubocop.yml` : règles de DN, moins quelques exceptions expliquées).
+`.github/workflows/gems.yml` joue, sur chaque pull request qui touche `vendor/` ou le `Gemfile`, les tests de chaque gem,
+les trois principales ensemble, le banc d'essai et RuboCop (`vendor/.rubocop.yml` : règles de DN, moins quelques exceptions expliquées).
 
 ## Comportements vérifiés (deux instances Rails 8.1 locales)
 

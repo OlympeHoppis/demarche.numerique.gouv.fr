@@ -18,6 +18,8 @@ env:
   # vite_ruby would re-read the manifest and re-hash app/javascript on every
   # asset lookup, for a build it never triggers.
   VITE_RUBY_AUTO_BUILD: 'false'
+  # Fork: ds_offline hides these field types by default, the app's own specs expect them (vendor/MODIFICATIONS_DN.md)
+  DS_OFFLINE_TYPES_DE_CHAMP_RETIRES: ''
 
 jobs:
   # Only the unit test jobs run on GitHub-hosted runners: the free plan caps

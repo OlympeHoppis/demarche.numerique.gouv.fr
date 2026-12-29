@@ -1,5 +1,5 @@
 # RuboCop pour les gems de vendor/, que la configuration de DN exclut.
-# Depuis la racine : bundle exec rubocop --config vendor/.rubocop.yml vendor/ds_federation vendor/ds_keycloak vendor/ds_offline
+# Depuis la racine : bundle exec rubocop --config vendor/.rubocop.yml vendor/ds_*
 inherit_from: ../.rubocop.yml
 
 AllCops:
