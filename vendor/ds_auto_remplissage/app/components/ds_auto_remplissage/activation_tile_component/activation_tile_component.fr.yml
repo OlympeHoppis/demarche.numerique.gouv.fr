@@ -1,0 +1,7 @@
+---
+fr:
+  title: "Auto-remplissage"
+  subtitle: "Remplir des champs avec les données de %{service}"
+  active: "Activé"
+  inactive: "Désactivé"
+  pending: "Demande envoyée le %{date}"

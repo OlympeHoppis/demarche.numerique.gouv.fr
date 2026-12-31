@@ -13,7 +13,7 @@ Gem::Specification.new do |spec|
   spec.license     = "AGPL-3.0-or-later"
   spec.required_ruby_version = ">= 3.2"
 
-  spec.files = Dir["{app,config,lib}/**/*", "README.md", "CHANGELOG.md", "env.example"]
+  spec.files = Dir["{app,config,db,lib}/**/*", "README.md", "CHANGELOG.md", "env.example"]
 
   spec.add_dependency "flipper", ">= 1.4"
   spec.add_dependency "rails", ">= 7.1"

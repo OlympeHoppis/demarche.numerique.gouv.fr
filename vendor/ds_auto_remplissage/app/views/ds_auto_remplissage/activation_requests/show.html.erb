@@ -1,0 +1,71 @@
+<% service = DsAutoRemplissage.config.service_name %>
+<% content_for(:title, t(".title")) %>
+<% render_procedure_sticky_title(@procedure) %>
+
+<%= render partial: "shared/breadcrumbs_section",
+  locals: { steps: [[admin_procedures_back_label(@procedure), admin_procedures_back_path(@procedure)],
+                    [@procedure.libelle.truncate_words(10), admin_procedure_path(@procedure)],
+                    [t(".title")]] } %>
+
+<div class="fr-container fr-my-5w">
+  <h1 class="fr-h2"><%= t(".title") %></h1>
+
+  <%= render Dsfr::CalloutComponent.new(title: t(".how_title")) do |c| %>
+    <% c.with_body do %>
+      <p class="fr-callout__text"><%= t(".how_body", service:) %></p>
+    <% end %>
+  <% end %>
+
+  <% if @active %>
+    <%= render Dsfr::AlertComponent.new(state: :success, title: t(".active_title"), heading_level: "h2", with_prefix: false) do |c| %>
+      <% c.with_body do %>
+        <p><%= t(".active_body") %></p>
+      <% end %>
+    <% end %>
+  <% elsif @pending %>
+    <%= render Dsfr::AlertComponent.new(state: :info, title: t(".pending_title", date: l(@pending.created_at.to_date, format: :long)), heading_level: "h2", with_prefix: false) do |c| %>
+      <% c.with_body do %>
+        <p><%= t(".pending_body") %></p>
+        <ul>
+          <li><%= t(".pending_requester", email: @pending.requester_email) %></li>
+          <li><%= t(".pending_dpo", email: @pending.dpo_email) %></li>
+          <li><%= t(".pending_document", filename: @pending.document.filename) %></li>
+        </ul>
+      <% end %>
+    <% end %>
+
+    <p class="fr-mt-3w">
+      <%= link_to t(".again"), ds_auto_remplissage_activation_request_path(@procedure, nouvelle: 1), class: "fr-btn fr-btn--secondary" %>
+    </p>
+  <% else %>
+    <h2 class="fr-h4"><%= t(".form_title") %></h2>
+    <p><%= t(".form_intro") %></p>
+
+    <%= form_with model: @activation_request, scope: :activation_request, url: ds_auto_remplissage_activation_request_path(@procedure), method: :post, multipart: true, id: "activation-request" do |f| %>
+      <%= hidden_field_tag(:nouvelle, 1, id: nil) if @again %>
+
+      <%= render Dsfr::InputComponent.new(form: f, attribute: :dpo_email, input_type: :email_field, opts: { autocomplete: "off" }) do |c| %>
+        <% c.with_hint { t(".dpo_hint") } %>
+      <% end %>
+
+      <% errors = @activation_request.errors.full_messages_for(:document) %>
+      <div class="<%= class_names("fr-upload-group", "fr-upload-group--error" => errors.any?) %>">
+        <%= f.label :document, class: "fr-label" do %>
+          <%= DsAutoRemplissage::ActivationRequest.human_attribute_name(:document) %> <%= asterisk %>
+          <span class="fr-hint-text"><%= t(".document_hint", size: number_to_human_size(DsAutoRemplissage::ActivationRequest::MAX_SIZE)) %></span>
+        <% end %>
+
+        <%= f.file_field :document, class: "fr-upload", required: true, accept: DsAutoRemplissage::ActivationRequest::CONTENT_TYPES.values.join(","),
+          aria: errors.any? ? { invalid: true, describedby: "activation-request-document-error" } : {} %>
+
+        <% if errors.any? %>
+          <p class="fr-error-text" id="activation-request-document-error"><%= errors.to_sentence %></p>
+        <% end %>
+      </div>
+
+      <%= f.submit t(".submit"), class: "fr-btn fr-mt-4w", data: { disable_with: t(".sending") } %>
+    <% end %>
+  <% end %>
+</div>
+
+<%= render Procedure::FixedFooterComponent.new(procedure: @procedure) %>

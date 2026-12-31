@@ -30,6 +30,16 @@ module DsAutoRemplissage
       ::Flipper[FLAG].actors_value.include?(procedure.flipper_id)
     end
 
+    # Date d'activation sur les demandes en attente. Flipper annonce chaque changement, y compris depuis /manager/features.
+    def track!
+      ActiveSupport::Notifications.subscribe("feature_operation.flipper") do |*, payload|
+        next unless payload[:feature_name].to_s == FLAG.to_s && payload[:operation] == :enable
+
+        procedure_id = payload[:thing].try(:value).to_s[/\AProcedure;(\d+)\z/, 1]
+        DsAutoRemplissage::ActivationRequest.activated!(procedure_id) if procedure_id
+      end
+    end
+
     def deactivate!(procedure)
       ::Flipper.disable(FLAG, procedure) if active?(procedure)
     end

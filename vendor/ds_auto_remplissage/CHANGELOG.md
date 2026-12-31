@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (31/12/2026)
+
+- Tuile « Auto-remplissage » dans « Autres paramètres » : état de la démarche et demande d'activation, envoyée à
+  `CONTACT_EMAIL` avec le courriel du DPO et le document qui autorise le traitement.
+- **Migration** : table `ds_auto_remplissage_activation_requests`, trace des demandes et de leur activation. À la mise à
+  jour, lancer `bin/rails ds_auto_remplissage:install:migrations` puis `bin/rails db:migrate`.
+
 ## 0.4.1 (31/12/2026)
 
 - Les types de champ de DN bâtis sur Texte court (courriel, téléphone, explication…) n'ont plus les options de

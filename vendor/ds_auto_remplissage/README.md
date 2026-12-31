@@ -16,6 +16,25 @@ Dans le manager, écran **Features** (`/manager/features`), ouvrir `auto_remplis
   activées : ne pas l'utiliser.
 - DN limite chaque option Flipper à 500 acteurs (`config.flipper.actor_limit`), donc à 500 démarches activées.
 
+## Demander l'activation
+
+La tuile « Auto-remplissage » de la page de gestion (« Autres paramètres ») affiche « Désactivé », « Demande envoyée
+le… » ou « Activé ». Sa page propose un formulaire : courriel du DPO, repris de la démarche s'il y figure, et arrêté de
+traitement ou document équivalent. Les deux sont obligatoires.
+
+- La demande part à `CONTACT_EMAIL`, avec le document en pièce jointe, le numéro de la démarche, le courriel du demandeur
+  et ceux des administrateurs. Répondre au message écrit au demandeur.
+- L'activation reste à faire dans le manager. Elle est alors datée sur la demande.
+- Une demande en attente cache le formulaire ; « Envoyer une nouvelle demande » le rouvre, en cas d'erreur.
+- PDF, DOC, DOCX, ODT, JPG ou PNG, 5 Mo au plus, analysé par ClamAV s'il est activé (`CLAMAV_ENABLED`).
+- Chaque demande est gardée dans `ds_auto_remplissage_activation_requests`, avec son document, sans limite de durée.
+- Jamais de tuile sans `AUTO_REMPLISSAGE_API_URL` (instance B), ni avant la création de la table :
+
+```sh
+bin/rails ds_auto_remplissage:install:migrations
+bin/rails db:migrate
+```
+
 ## Bandeau des administrateurs
 
 Un bandeau rouge s'affiche sur la page de gestion quand au moins un champ (brouillon ou version publiée) utilise
@@ -91,6 +110,7 @@ journalisé au démarrage.
 | --- | --- |
 | `Procedure#clone` | Retire l'option du clone (même quand la gem est coupée) |
 | `Procedure::APIEntrepriseTokenExpirationAlertComponent#render_in` | Ajoute le bandeau en haut de la page de gestion |
+| `Procedure::Card::SVASVRComponent#render_in` | Ajoute la tuile « Auto-remplissage » à la suite |
 | `TypesDeChampEditor::TypeDeChampSelectorComponent#render_in` | Affiche l'option sous le choix du type |
 | `Administrateurs::TypesDeChampController` (`update`, `type_de_champ_update_params`) | Enregistre l'option |
 | `TypesDeChamp::TextTypeDeChamp`, `TextareaTypeDeChamp` | Clés dans `options`, titre et description verrouillés (clés gardées même quand la gem est coupée) |
@@ -100,7 +120,8 @@ journalisé au démarrage.
 | `Dossiers::ErrorsFullMessagesComponent#render_in` | Affiche l'information d'échec en tête du formulaire |
 | `Dossiers::ChampPrefilledBadgeComponent#render_in` | Nomme le service, au lieu du « référentiel », pour l'instructeur |
 
-La page « pas de compte » a ses propres routes, sous `/dossiers/<numéro>/auto-remplissage`.
+La page « pas de compte » a ses propres routes, sous `/dossiers/<numéro>/auto-remplissage`. La demande
+d'activation aussi : `/admin/procedures/<numéro>/auto-remplissage`.
 
 ## Tests
 
