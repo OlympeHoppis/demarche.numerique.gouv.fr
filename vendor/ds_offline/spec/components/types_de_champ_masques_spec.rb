@@ -20,16 +20,28 @@ describe TypesDeChampEditor::TypeDeChampSelectorComponent, type: :component do
     expect(values).to include('carte')
     expect(values).not_to include('siret')
   end
-end
 
-describe "Flags des types de champ masqués" do
-  it "sont déclarés dans Flipper, que DN met en mode strict en développement" do
-    strict = Flipper.new(Flipper::Adapters::Strict.new(Flipper.adapter))
-    allow(Flipper).to receive(:enabled?) { |*args| strict.enabled?(*args) }
+  # DN met Flipper dans ce mode en développement (config.flipper.strict) : un flag inconnu lève une erreur.
+  context "quand Flipper est en mode strict" do
+    # Flipper réinitialise son instance avant chaque test (flipper/test_help).
+    before { Flipper.instance = Flipper.new(Flipper::Adapters::Strict.new(Flipper::Adapters::ActiveRecord.new, :raise)) }
 
-    flag = TypesDeChamp::CarteTypeDeChamp.feature_flag
+    it "affiche l'éditeur et déclare les flags encore absents" do
+      expect(Flipper.exist?(:ds_offline_epci)).to be(false)
 
-    expect(Flipper.exist?(flag)).to be(true)
-    expect { Flipper.enabled?(flag, create(:procedure)) }.not_to raise_error
+      render_inline(described_class.new(type_de_champ:, form:))
+
+      expect(values).to include('text')
+      expect(values).not_to include('epci', 'carte')
+      expect(Flipper.exist?(:ds_offline_epci)).to be(true)
+    end
+
+    it "affiche l'éditeur quand les flags existent déjà" do
+      Flipper::Adapters::ActiveRecord::Feature.find_or_create_by!(key: "ds_offline_epci")
+
+      render_inline(described_class.new(type_de_champ:, form:))
+
+      expect(values).not_to include('epci')
+    end
   end
 end
