@@ -19,7 +19,7 @@ class SharingUiTest < FederationTest
 
     def post(path, payload)
       @calls << [:post, path, payload]
-      DsFederation::Client::Response.new(@status, @json)
+      DsFederation::Client::Response.new(@status, @json.merge("shared_id" => payload[:shared_id]))
     end
 
     def get(path, _params = {})

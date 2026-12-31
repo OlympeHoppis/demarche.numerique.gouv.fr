@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 0.20.2 (reprise après une panne de passerelle, protocole 1.7 inchangé)
+
+Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre ;
+chacune profite de la correction dès sa propre mise à jour.
+
+- **404 de WSO2** (route supprimée, API non déployée) : il n'est plus pris pour un refus de l'instance partenaire. L'envoi
+  attend et repart seul. Un refus ne compte que s'il porte un code de la gem (`{"error":"not_found"}`).
+- **Page de maintenance en 200** : l'envoi ne tourne plus en boucle. Il attend et repart seul.
+- **Pièces jointes** : un refus de la passerelle (403…), ou une réponse illisible de son point `/token`, n'écarte plus le
+  dossier reçu. Il attend, comme pour une instance injoignable.
+- **Création du partage** : une page de maintenance en 200 n'est plus prise pour la création de la réplique.
+
+Un envoi déjà refusé à cause d'un 404 de WSO2 avant la mise à jour reste à relancer (« Réessayer » dans le manager).
+
 ## 0.20.1 (restauration d'une seule instance, protocole 1.7 inchangé)
 
 Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre,

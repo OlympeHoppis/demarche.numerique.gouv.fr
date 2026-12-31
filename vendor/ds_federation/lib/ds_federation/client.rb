@@ -18,13 +18,22 @@ module DsFederation
         @body = body
       end
 
-      # Panne passagère (réseau, serveur indisponible, horloge) : un nouvel essai plus tard peut réussir.
+      # Panne passagère (réseau, serveur indisponible, horloge, passerelle) : un nouvel essai plus tard peut réussir.
       def transient?
-        status.nil? || status >= 500 || [401, 408, 429].include?(status)
+        status.nil? || status >= 500 || [401, 408, 429].include?(status) || !Client.partner_error?(body)
       end
     end
 
-    Response = Struct.new(:status, :json)
+    Response = Struct.new(:status, :json) do
+      # Refus prononcé par l'instance partenaire elle-même, et non par la passerelle placée devant elle.
+      def refused_by_partner? = Client.partner_error?(json)
+    end
+
+    # Les refus de la gem portent toujours un code : {"error":"not_found"}. Un 404 de WSO2 (route supprimée, API non
+    # déployée), une page de maintenance ou une page d'erreur de Démarches Numériques n'en ont pas.
+    def self.partner_error?(json)
+      json.is_a?(Hash) && json["error"].is_a?(String) && json["error"].match?(/\A[a-z_]+\z/)
+    end
 
     NETWORK_ERRORS = [SocketError, SystemCallError, IOError, EOFError, Net::OpenTimeout, Net::ReadTimeout, OpenSSL::SSL::SSLError].freeze
 
@@ -97,6 +106,14 @@ module DsFederation
                   "#{" — #{detail}" if detail}", status: status, body: json)
     end
 
+    # Toujours un objet : une page HTML ou un JSON d'une autre forme est rendu sous « raw ».
+    def parse(body)
+      return {} if body.blank?
+
+      json = JSON.parse(body) rescue nil
+      json.is_a?(Hash) ? json : { "raw" => body.dup.force_encoding(Encoding::UTF_8).scrub }
+    end
+
     # Avec un bloc : la réponse est passée au bloc avant lecture du corps (téléchargement en flux).
     # base_url : adresse de base (par défaut l'api_url de l'instance) ; prefix : préfixe par défaut qui la remplace
     # dans le chemin signé (voir Token.canonical_path).
@@ -151,8 +168,7 @@ module DsFederation
 
         res = http.request(req)
         Wso2.invalidate! if res.code.to_i == 401 && Wso2.enabled?
-        json = res.body.present? ? (JSON.parse(res.body) rescue { "raw" => res.body }) : {}
-        Response.new(res.code.to_i, json)
+        Response.new(res.code.to_i, parse(res.body))
       end
     rescue *NETWORK_ERRORS => e
       raise Failure.new("#{@instance.identifier} injoignable : #{e.class} #{e.message}")

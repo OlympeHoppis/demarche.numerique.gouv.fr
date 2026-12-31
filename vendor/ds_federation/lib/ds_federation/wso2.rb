@@ -19,7 +19,10 @@ module DsFederation
   # { "access_token": "…", "token_type": "Bearer", "expires_in": 3600 }. Le jeton est gardé en cache jusqu'à
   # 60 secondes avant son expiration, puis redemandé.
   module Wso2
-    class Failure < Client::Failure; end
+    # Toujours passagère : l'instance partenaire n'a pas été jointe, elle n'a donc rien refusé.
+    class Failure < Client::Failure
+      def transient? = true
+    end
 
     EXPIRY_MARGIN = 60
 

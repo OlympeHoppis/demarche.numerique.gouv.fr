@@ -25,7 +25,8 @@ module DsFederation
         shared_id: shared.shared_id,
         snapshot: ProcedureSnapshot.build(procedure),
       })
-      unless [200, 201].include?(response.status)
+      # L'identifiant rendu prouve que la réponse vient bien de l'instance partenaire (et non d'une page de la passerelle).
+      unless [200, 201].include?(response.status) && response.json["shared_id"] == shared.shared_id
         detail = response.json["detail"] || response.json["error"] || "HTTP #{response.status}"
         raise Failure, I18n.t("ds_federation.sharing.refused", partner: partner.identifier, detail:)
       end
