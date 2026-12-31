@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.20.4 (courriel d'alerte, protocole 1.7 inchangé)
+
+Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre.
+
+- Le courriel d'alerte de synchronisation ne contient plus l'adresse du manager. Il indique seulement où trouver le
+  détail : menu « Démarches partagées » du manager.
+
 ## 0.20.3 (champs préremplis, protocole 1.7 inchangé)
 
 Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre.
