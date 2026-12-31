@@ -1,0 +1,7 @@
+---
+en:
+  title: "Autofill"
+  subtitle: "Fill in fields with data from %{service}"
+  active: "Enabled"
+  inactive: "Disabled"
+  pending: "Request sent on %{date}"

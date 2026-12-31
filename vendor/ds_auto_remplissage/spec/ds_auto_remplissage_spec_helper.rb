@@ -1,5 +1,18 @@
 # frozen_string_literal: true
 
+# Table de la gem : absente du schéma de DN (db/schema.rb), créée ici dans la base de test si besoin.
+# Une migration déjà passée (table déjà là) est annulée en bloc par sa transaction.
+ActiveRecord::Migration.suppress_messages do
+  Dir[File.expand_path("../db/migrate/*.rb", __dir__)].sort.each do |file|
+    require file
+    migration = File.basename(file, ".rb").sub(/\A\d+_/, "").camelize.constantize.new
+    ActiveRecord::Base.transaction { migration.migrate(:up) }
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless e.cause in PG::DuplicateTable | PG::DuplicateColumn
+  end
+end
+ActiveRecord::Base.descendants.each(&:reset_column_information)
+
 # Faux service : la liste des données, telle que décrite par le contrat de GET /api/public/administres/bloc-donnees.
 module DsAutoRemplissageSpecHelpers
   CATALOGUE_URL = "https://api.exemple.test/api/public/administres/bloc-donnees"

@@ -1,5 +1,38 @@
 en:
+  activerecord:
+    attributes:
+      ds_auto_remplissage/activation_request:
+        dpo_email: "Email address of the data protection officer (DPO)"
+        document: "Data processing order, or document authorising the processing"
+    errors:
+      models:
+        ds_auto_remplissage/activation_request:
+          attributes:
+            document:
+              infected: "contains a virus. Choose another file"
   ds_auto_remplissage:
+    activation_requests:
+      create:
+        sent: "Your request to enable autofill has been sent."
+        failed: "Your request could not be sent. Choose the document again, then try again in a few minutes."
+      show:
+        title: "Autofill"
+        how_title: "How autofill works"
+        how_body: "Short text and Long text fields of the form can be filled in automatically with the information %{service} holds about the applicant. Applicants can change it before submitting their application."
+        active_title: "Autofill is enabled for this procedure."
+        active_body: "Choose the fields to fill in automatically in the field editor."
+        pending_title: "Request sent on %{date}"
+        pending_body: "Autofill will be available in the field editor once the request has been accepted."
+        pending_requester: "Requested by: %{email}"
+        pending_dpo: "DPO: %{email}"
+        pending_document: "Document: %{filename}"
+        again: "Send a new request"
+        form_title: "Request activation"
+        form_intro: "Autofill is disabled for this procedure. Your request will be emailed to the team that runs the platform, with your address and those of the other administrators of the procedure."
+        dpo_hint: "Example: dpo@example.gouv.fr"
+        document_hint: "A single PDF, DOC, DOCX, ODT, JPG or PNG file. Maximum size: %{size}."
+        submit: "Send the request"
+        sending: "Sending…"
     accounts:
       show:
         title: "Create your account on %{service}"

@@ -22,7 +22,7 @@ Fichiers ajoutés hors de `vendor/` :
 
 Aucun fichier de `app/`, `config/`, `db/`, `lib/` ou `spec/` n'est modifié dans le dépôt.
 
-**À l'installation**, `bin/rails ds_federation:install:migrations` et `ds_keycloak:install:migrations` copient les migrations
+**À l'installation**, `bin/rails ds_federation:install:migrations`, `ds_keycloak:install:migrations` et `ds_auto_remplissage:install:migrations` copient les migrations
 des gems dans `db/migrate/` du serveur, et `db:migrate` peut y réécrire `db/schema.rb`. Ces fichiers ne sont pas à enregistrer dans le dépôt.
 
 Pour vérifier cette liste, depuis la racine du dépôt :
@@ -51,9 +51,10 @@ Aucune table de DN n'est modifiée. Tables ajoutées :
 
 - `ds_federation` : `ds_federation_instances`, `_shared_procedures`, `_shared_records`, `_outbox_events`, `_inbox_events`,
   `_sharing_rights`, `_share_requests` et `_failed_publications` ;
-- `ds_keycloak` : `ds_keycloak_identities` et `ds_keycloak_sessions`.
+- `ds_keycloak` : `ds_keycloak_identities` et `ds_keycloak_sessions` ;
+- `ds_auto_remplissage` : `ds_auto_remplissage_activation_requests`.
 
-`ds_offline` et `ds_auto_remplissage` n'ajoutent pas de table, mais déclarent des options Flipper (`ds_offline_<type>`, `auto_remplissage`).
+`ds_offline` n'ajoute pas de table. `ds_offline` et `ds_auto_remplissage` déclarent des options Flipper (`ds_offline_<type>`, `auto_remplissage`).
 
 ### ds_federation
 
@@ -107,6 +108,7 @@ Aucune table de DN n'est modifiée. Tables ajoutées :
 | --- | --- |
 | `Procedure#clone` | Le clone démarre sans l'option |
 | `Procedure::APIEntrepriseTokenExpirationAlertComponent#render_in` | Bandeau d'alerte ajouté en haut de la page de gestion |
+| `Procedure::Card::SVASVRComponent#render_in` | Tuile « Auto-remplissage » ajoutée à la suite, dans « Autres paramètres » |
 | `TypesDeChampEditor::TypeDeChampSelectorComponent#render_in` | Interrupteur et choix de la donnée ajoutés sous le type du champ (Texte court, Texte long) |
 | `Administrateurs::TypesDeChampController#update`, `#type_de_champ_update_params` | Enregistre la donnée choisie ; les autres champs auto-remplis sont réaffichés |
 | `TypesDeChamp::TextTypeDeChamp` et `TextareaTypeDeChamp` (`.option_keys`, `#revision_diff_options`, `#libelle_configurable?`, `#description_configurable?`) | Réglage rangé dans `options` ; titre et description verrouillés quand ils viennent de la donnée |
@@ -115,7 +117,7 @@ Aucune table de DN n'est modifiée. Tables ajoutées :
 | `Users::DossiersController#brouillon` | Champs vides remplis à la première ouverture du brouillon, ou page « pas de compte » |
 | `Dossiers::ErrorsFullMessagesComponent#render_in` | Bandeau ajouté en tête du formulaire si les données sont indisponibles |
 | `Dossiers::ChampPrefilledBadgeComponent#render_in` | Texte de la gem pour l'instructeur, sur les seuls champs remplis par elle |
-| Adresses | `/dossiers/<id>/auto-remplissage`, `/continuer` et `/ignorer` ajoutées |
+| Adresses | `/dossiers/<id>/auto-remplissage`, `/continuer` et `/ignorer`, `/admin/procedures/<id>/auto-remplissage` ajoutées |
 
 ## Tenir ce document à jour
 

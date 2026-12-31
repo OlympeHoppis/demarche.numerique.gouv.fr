@@ -1,0 +1,9 @@
+<%= render SettingsTileComponent.new(
+  heading_level: :h4,
+  url: ds_auto_remplissage_activation_request_path(@procedure),
+  badge:,
+  subtitle: t(".subtitle", service: DsAutoRemplissage.config.service_name),
+  link_attributes: { id: "auto-remplissage" }
+) do |tile| %>
+  <% tile.with_title_content(t(".title")) %>
+<% end %>

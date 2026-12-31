@@ -10,7 +10,7 @@ GIT
 PATH
   remote: vendor/ds_auto_remplissage
   specs:
-    ds_auto_remplissage (0.4.1)
+    ds_auto_remplissage (0.5.0)
       flipper (>= 1.4)
       rails (>= 7.1)
 

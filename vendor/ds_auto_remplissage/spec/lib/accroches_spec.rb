@@ -8,6 +8,7 @@ describe "Points d'accroche de ds_auto_remplissage dans Démarches Numériques" 
   {
     "Procedure" => [hooks::ProcedureClone, [:clone]],
     "Procedure::APIEntrepriseTokenExpirationAlertComponent" => [hooks::Banner, [:render_in]],
+    "Procedure::Card::SVASVRComponent" => [hooks::SettingsTile, [:render_in]],
     "TypesDeChampEditor::TypeDeChampSelectorComponent" => [hooks::TypeSelector, [:render_in]],
     "Administrateurs::TypesDeChampController" => [hooks::TypesDeChampController, [:update, :type_de_champ_update_params]],
     "TypesDeChamp::TextTypeDeChamp" => [hooks::TextOptions, text_methods],

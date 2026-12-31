@@ -1,5 +1,38 @@
 fr:
+  activerecord:
+    attributes:
+      ds_auto_remplissage/activation_request:
+        dpo_email: "Adresse électronique du délégué à la protection des données (DPO)"
+        document: "Arrêté de traitement, ou document qui autorise le traitement"
+    errors:
+      models:
+        ds_auto_remplissage/activation_request:
+          attributes:
+            document:
+              infected: "contient un virus. Choisissez un autre fichier"
   ds_auto_remplissage:
+    activation_requests:
+      create:
+        sent: "Votre demande d’activation de l’auto-remplissage a été envoyée."
+        failed: "Votre demande n’a pas pu être envoyée. Choisissez à nouveau le document, puis réessayez dans quelques minutes."
+      show:
+        title: "Auto-remplissage"
+        how_title: "Fonctionnement de l’auto-remplissage"
+        how_body: "Des champs Texte court et Texte long du formulaire peuvent être remplis automatiquement avec les informations de l’usager conservées par %{service}. L’usager peut les modifier avant de déposer son dossier."
+        active_title: "L’auto-remplissage est activé pour cette démarche."
+        active_body: "Choisissez les champs à remplir automatiquement dans l’éditeur de champs."
+        pending_title: "Demande envoyée le %{date}"
+        pending_body: "L’auto-remplissage sera disponible dans l’éditeur de champs dès que la demande aura été acceptée."
+        pending_requester: "Demandeur : %{email}"
+        pending_dpo: "DPO : %{email}"
+        pending_document: "Document : %{filename}"
+        again: "Envoyer une nouvelle demande"
+        form_title: "Demander l’activation"
+        form_intro: "L’auto-remplissage est désactivé pour cette démarche. Votre demande sera envoyée par courriel à l’équipe qui gère la plateforme, avec votre adresse et celles des autres administrateurs de la démarche."
+        dpo_hint: "Exemple : dpo@exemple.gouv.fr"
+        document_hint: "Un seul fichier PDF, DOC, DOCX, ODT, JPG ou PNG. Taille maximale : %{size}."
+        submit: "Envoyer la demande"
+        sending: "Envoi en cours…"
     accounts:
       show:
         title: "Créez votre compte sur %{service}"

@@ -5,6 +5,7 @@ module DsAutoRemplissage
   # Chacune vérifie que sa cible existe ; sinon elle n'est pas posée et un avertissement est journalisé.
   module Hooks
     BANNER_HOST = "Procedure::APIEntrepriseTokenExpirationAlertComponent"
+    TILE_HOST = "Procedure::Card::SVASVRComponent"
     TEXT_CLASSES = %w[TypesDeChamp::TextTypeDeChamp TypesDeChamp::TextareaTypeDeChamp].freeze
     DIFF_KEY = :auto_remplissage_enabled
 
@@ -21,6 +22,13 @@ module DsAutoRemplissage
     module Banner
       def render_in(view_context, ...)
         view_context.safe_join([super, view_context.render(DsAutoRemplissage::InactiveBannerComponent.new(procedure: @procedure))])
+      end
+    end
+
+    # Tuile « Auto-remplissage », juste après « Silence vaut accord ou rejet ».
+    module SettingsTile
+      def render_in(view_context, ...)
+        view_context.safe_join([super, view_context.render(DsAutoRemplissage::ActivationTileComponent.new(procedure: @procedure))])
       end
     end
 
@@ -164,6 +172,10 @@ module DsAutoRemplissage
 
       def install_banner!
         install(BANNER_HOST, :render_in, Banner)
+      end
+
+      def install_tile!
+        install(TILE_HOST, :render_in, SettingsTile)
       end
 
       # Posée même si la gem est coupée : sinon une publication pendant la coupure effacerait les réglages des champs.

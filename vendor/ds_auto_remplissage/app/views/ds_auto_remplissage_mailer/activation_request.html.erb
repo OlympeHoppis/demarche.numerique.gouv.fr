@@ -1,0 +1,16 @@
+<p>Bonjour,</p>
+
+<p>
+  <%= @activation_request.requester_email %> demande l’activation de l’auto-remplissage par <%= @service %> pour la démarche nº
+  <%= @procedure.id %>, « <%= @procedure.libelle %> ».
+</p>
+
+<ul>
+  <li>Numéro de la démarche : <%= @procedure.id %></li>
+  <li>Administrateur demandeur : <%= @activation_request.requester_email %></li>
+  <li>Administrateurs de la démarche : <%= @administrateur_emails.join(", ") %></li>
+  <li>Adresse électronique du DPO : <%= @activation_request.dpo_email %></li>
+  <li>Document autorisant le traitement : <%= @activation_request.document.filename %>, en pièce jointe</li>
+</ul>
+
+<p>Répondre à ce message écrit à l’administrateur demandeur.</p>
