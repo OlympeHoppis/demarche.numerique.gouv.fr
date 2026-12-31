@@ -1,0 +1,4 @@
+---
+en:
+  modified: "Data from %{service} modified by the applicant"
+  unchanged: "Data from %{service}, not modified"

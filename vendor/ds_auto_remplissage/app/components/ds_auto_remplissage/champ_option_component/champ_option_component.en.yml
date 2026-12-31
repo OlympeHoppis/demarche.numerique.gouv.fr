@@ -1,0 +1,14 @@
+---
+en:
+  switch_label: "Autofill by %{service}"
+  hint: "The field will be filled in with the applicant’s data from %{service}. The applicant will be able to edit the value."
+  hint_inactive: "Autofill is not active for this procedure. You can remove the option from this field, but not change the data."
+  hint_other_instance: "Option not available on this instance: no field is filled in automatically here."
+  source_label: "Field label: data to use"
+  source_prompt: "Select a data item"
+  source_none: "No data selected"
+  used: "%{label} (already used)"
+  unavailable: "%{service} is not responding: the list of data is unavailable. A choice already saved is kept."
+  retry: "Try again"
+  missing: "This data no longer exists in %{service}: the field is no longer filled in. Select another data item or remove the option."
+  indication: "Filled in automatically by %{service}. The description cannot be edited and is not shown to the applicant."

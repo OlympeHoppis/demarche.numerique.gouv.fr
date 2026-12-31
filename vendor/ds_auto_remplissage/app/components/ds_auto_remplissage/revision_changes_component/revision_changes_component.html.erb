@@ -1,0 +1,5 @@
+<%= render Dsfr::ListComponent.new do |list| %>
+  <% @changes.each do |change| %>
+    <% list.with_item { message(change) } %>
+  <% end %>
+<% end %>

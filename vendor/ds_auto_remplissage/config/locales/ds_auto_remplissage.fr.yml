@@ -1,0 +1,15 @@
+fr:
+  ds_auto_remplissage:
+    accounts:
+      show:
+        title: "Créez votre compte sur %{service}"
+        context: "%{procedure} – dossier nº %{number}"
+        intro: "Ce formulaire peut être rempli automatiquement avec vos informations conservées par %{service}. Vous n’y avez pas encore de compte actif."
+        step_account: "Ouvrez %{service} et créez votre compte. Ses conditions générales d’utilisation y sont acceptées à la création. Si vous avez déjà un compte, connectez-vous pour les accepter."
+        step_back: "Revenez sur cette page et cliquez sur « Continuer »."
+        open: "Ouvrir %{service}"
+        continue: "Continuer"
+        continue_without: "Continuer sans auto-remplissage"
+    editor:
+      already_used: "Cette donnée est déjà utilisée par un autre champ de la démarche. Le choix précédent est conservé."
+      unavailable: "Cette donnée n’est pas disponible pour le moment. Le choix précédent est conservé."

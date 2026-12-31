@@ -1,0 +1,15 @@
+en:
+  ds_auto_remplissage:
+    accounts:
+      show:
+        title: "Create your account on %{service}"
+        context: "%{procedure} – application no. %{number}"
+        intro: "This form can be filled in automatically with the information %{service} holds about you. You do not have an active account there yet."
+        step_account: "Open %{service} and create your account. Its terms of use are accepted when you create it. If you already have an account, sign in to accept them."
+        step_back: "Come back to this page and select “Continue”."
+        open: "Open %{service}"
+        continue: "Continue"
+        continue_without: "Continue without autofill"
+    editor:
+      already_used: "This data is already used by another field of the procedure. The previous choice is kept."
+      unavailable: "This data is not available at the moment. The previous choice is kept."

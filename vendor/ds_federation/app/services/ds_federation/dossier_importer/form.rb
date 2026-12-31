@@ -35,6 +35,7 @@ module DsFederation
         scope = scope.where(private: only == :private) if only
 
         known_blobs = existing_blobs(scope)
+        original_values = prefilled_original_values(scope)
         old_ids = scope.pluck(:id)
         known_etablissements = existing_etablissements(scope)
         ActiveStorage::Attachment.where(record_type: DsModels.champ_record_type, record_id: old_ids).delete_all
@@ -66,6 +67,9 @@ module DsFederation
             klass.where(id: id).update_all(["#{column} = CAST(? AS jsonb)", data[column].to_json])
           end
 
+          original = original_values[row.values_at("type", "stable_id", "row_id")] if row["prefilled"]
+          klass.where(id: id).update_all(["prefilled_original_value = CAST(? AS jsonb)", original.to_json]) if original
+
           (data["geo_areas"] || []).each do |area|
             geo_areas_sql([
               "INSERT INTO geo_areas (champ_id, cadastre_error, cadastre_state, geo_reference_id, geometry, properties, source, uuid, created_at, updated_at) " \
@@ -78,6 +82,15 @@ module DsFederation
           attach_files!(klass.find(id), data["attachments"] || [], known_blobs)
         end
         remove_unused_etablissements!(known_etablissements.values)
+      end
+
+      # Valeurs d'origine des champs préremplis ici (service, référentiel). Elles ne sont jamais envoyées à l'autre
+      # instance, donc absentes de l'image reçue : sans cela, DN ne saurait plus si la valeur a été modifiée.
+      def prefilled_original_values(scope)
+        return {} unless scope.klass.column_names.include?("prefilled_original_value")
+
+        scope.where.not(prefilled_original_value: nil).pluck(:type, :stable_id, :row_id, :prefilled_original_value)
+          .to_h { |*key, original| [key, original] }
       end
 
       # Établissements des champs SIRET remplacés : { [stable_id, row_id] => établissement }.
