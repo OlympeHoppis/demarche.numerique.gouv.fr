@@ -1,0 +1,5 @@
+---
+fr:
+  added: "Le champ « %{label} » est désormais rempli automatiquement par %{service}."
+  changed: "Le champ « %{label} » est désormais rempli avec une autre donnée de %{service}."
+  removed: "Le champ « %{label} » n’est plus rempli automatiquement par %{service}."

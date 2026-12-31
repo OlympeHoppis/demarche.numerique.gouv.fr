@@ -1,0 +1,5 @@
+---
+en:
+  added: "The field “%{label}” is now filled in automatically by %{service}."
+  changed: "The field “%{label}” is now filled in with other data from %{service}."
+  removed: "The field “%{label}” is no longer filled in automatically by %{service}."

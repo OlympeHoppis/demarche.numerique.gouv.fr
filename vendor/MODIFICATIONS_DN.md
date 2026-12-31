@@ -3,7 +3,7 @@
 Démarches Numériques (DN) n'est modifié que dans trois fichiers existants, et aucun ne contient de code de l'application.
 Tout le reste est dans quatre gems, sous `vendor/ds_*`, qui changent le comportement de DN au démarrage sans toucher à ses fichiers.
 
-Ce document a deux parties : les fichiers modifiés, puis les comportements changés par les gems. État au 29 décembre 2026,
+Ce document a deux parties : les fichiers modifiés, puis les comportements changés par les gems. État au 31 décembre 2026,
 comparé au commit `5ef5b877` de DN (24 décembre 2026), le dernier repris.
 
 ## 1. Fichiers de DN modifiés
@@ -43,7 +43,7 @@ Ces changements se font en mémoire. Retirer la gem du `Gemfile` les annule tous
 | `ds_federation` | `DS_FEDERATION_ENABLED=true` | Paramètre `snapshot` masqué dans les journaux |
 | `ds_keycloak` | `KEYCLOAK_ISSUER` est renseigné | Paramètres `id_token_hint` et `logout_token` masqués dans les journaux |
 | `ds_offline` | `DS_OFFLINE_ENABLED=true` | **Types de champ retirés de l'éditeur** (`DS_OFFLINE_TYPES_DE_CHAMP_RETIRES`, vide pour tout garder) |
-| `ds_auto_remplissage` | `AUTO_REMPLISSAGE_ENABLED=true` | Un clone de démarche ne garde pas l'option |
+| `ds_auto_remplissage` | `AUTO_REMPLISSAGE_ENABLED=true` | Un clone de démarche ne garde pas l'option. Le réglage des champs Texte est gardé à la publication et affiché parmi les modifications |
 
 ### Base de données
 
@@ -107,10 +107,18 @@ Aucune table de DN n'est modifiée. Tables ajoutées :
 | --- | --- |
 | `Procedure#clone` | Le clone démarre sans l'option |
 | `Procedure::APIEntrepriseTokenExpirationAlertComponent#render_in` | Bandeau d'alerte ajouté en haut de la page de gestion |
+| `TypesDeChampEditor::TypeDeChampSelectorComponent#render_in` | Interrupteur et choix de la donnée ajoutés sous le type du champ (Texte court, Texte long) |
+| `Administrateurs::TypesDeChampController#update`, `#type_de_champ_update_params` | Enregistre la donnée choisie ; les autres champs auto-remplis sont réaffichés |
+| `TypesDeChamp::TextTypeDeChamp` et `TextareaTypeDeChamp` (`.option_keys`, `#revision_diff_options`, `#libelle_configurable?`, `#description_configurable?`) | Réglage rangé dans `options` ; titre et description verrouillés quand ils viennent de la donnée |
+| `Procedure::RevisionChangesComponent#render_in` | Changement de donnée décrit dans les modifications à publier |
+| `Users::CommencerController#commencer` | Recherche de l'usager dans l'annuaire lancée en tâche de fond |
+| `Users::DossiersController#brouillon` | Champs vides remplis à la première ouverture du brouillon, ou page « pas de compte » |
+| `Dossiers::ErrorsFullMessagesComponent#render_in` | Bandeau ajouté en tête du formulaire si les données sont indisponibles |
+| `Dossiers::ChampPrefilledBadgeComponent#render_in` | Texte de la gem pour l'instructeur, sur les seuls champs remplis par elle |
+| Adresses | `/dossiers/<id>/auto-remplissage`, `/continuer` et `/ignorer` ajoutées |
 
 ## Tenir ce document à jour
 
 - Toute modification d'un fichier de DN demande l'accord du responsable du projet et une ligne en partie 1.
 - Tout nouveau point d'accroche demande une ligne en partie 2.
-- Si une version de DN retire un point d'accroche, les tests `accroches_spec.rb` de `ds_federation`, `ds_keycloak` et
-  `ds_offline` échouent ; `ds_auto_remplissage` écrit un avertissement au démarrage.
+- Si une version de DN retire un point d'accroche, les tests `accroches_spec.rb` des quatre gems échouent.

@@ -1,0 +1,4 @@
+---
+fr:
+  modified: "Donnée de %{service} modifiée par l’usager"
+  unchanged: "Donnée de %{service}, non modifiée"

@@ -33,7 +33,7 @@ jobs:
           - { name: ds_keycloak, gem: ds_keycloak }
           - { name: ds_offline, gem: ds_offline }
           - { name: ds_auto_remplissage, gem: ds_auto_remplissage }
-          # ds_federation, ds_keycloak et ds_offline actives ensemble, comme sur une instance hors ligne connectée par Keycloak.
+          # Les quatre gems actives ensemble, comme sur une instance hors ligne connectée par Keycloak.
           - { name: ensemble, gem: ds_federation, offline: 'true', issuer: 'https://sso.test/realms/dn' }
     services:
       postgres:
@@ -72,6 +72,7 @@ jobs:
         run: |
           if [ -n "${{ matrix.offline }}" ]; then
             export DS_OFFLINE_ENABLED=true KEYCLOAK_ISSUER="${{ matrix.issuer }}" KEYCLOAK_CLIENT_ID=demarches KEYCLOAK_CLIENT_SECRET=secret
+            export AUTO_REMPLISSAGE_ENABLED=true AUTO_REMPLISSAGE_API_URL=https://api.exemple.test AUTO_REMPLISSAGE_ANNUAIRE_URL=https://annuaire.exemple.test/soap
           fi
           bundle exec rspec --options vendor/${{ matrix.gem }}/spec/dn.rspec
 

@@ -1,0 +1,41 @@
+<div class="cell fr-mt-2w">
+  <div class="fr-toggle fr-toggle--no-label">
+    <%= form.check_box :auto_remplissage_enabled, { id: field_id(:enabled), class: "fr-toggle__input", checked: enabled?, disabled: switch_disabled?, "aria-describedby": field_id(:hint) } %>
+    <%= form.label :auto_remplissage_enabled, t(".switch_label", service: service_name), for: field_id(:enabled), class: "fr-toggle__label fr-label" %>
+  </div>
+
+  <p class="fr-hint-text fr-m-0" id="<%= field_id(:hint) %>">
+    <% if configurable? %>
+      <%= t(".hint", service: service_name) %>
+    <% elsif DsAutoRemplissage.fills? %>
+      <%= t(".hint_inactive") %>
+    <% else %>
+      <%= t(".hint_other_instance") %>
+    <% end %>
+  </p>
+</div>
+
+<% if enabled? %>
+  <div class="cell fr-mt-2w">
+    <%= form.label :auto_remplissage_source, t(".source_label"), for: field_id(:source) %>
+
+    <% if configurable? && catalogue_available? %>
+      <%= select_tag form.field_name(:auto_remplissage_source), select_options, prompt: (t(".source_prompt") if chosen_value.nil?), id: field_id(:source), class: "fr-select", "aria-describedby": (field_id(:missing) if chosen_data_missing?) %>
+    <% else %>
+      <%= select_tag form.field_name(:auto_remplissage_source), options_for_select([chosen_value ? type_de_champ.libelle : t(".source_none")]), id: field_id(:source), class: "fr-select", disabled: true %>
+    <% end %>
+
+    <% if configurable? && !catalogue_available? %>
+      <div class="fr-alert fr-alert--error fr-alert--sm fr-mt-1w" role="alert">
+        <p><%= t(".unavailable", service: service_name) %></p>
+        <button type="submit" class="fr-btn fr-btn--secondary fr-btn--sm fr-mt-1w" name="<%= form.field_name(:auto_remplissage_retry) %>" value="1"><%= t(".retry") %></button>
+      </div>
+    <% elsif configurable? && chosen_data_missing? %>
+      <p class="fr-message fr-message--warning fr-mt-1w" id="<%= field_id(:missing) %>"><%= t(".missing", service: service_name) %></p>
+    <% end %>
+
+    <% if chosen_value %>
+      <p class="fr-text--sm fr-mt-1w fr-mb-0"><%= t(".indication", service: service_name) %></p>
+    <% end %>
+  </div>
+<% end %>

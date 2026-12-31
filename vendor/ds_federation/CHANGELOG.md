@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.20.3 (champs préremplis, protocole 1.7 inchangé)
+
+Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre.
+
+- Un dossier prérempli sur une instance (référentiel, `ds_auto_remplissage`) y garde la valeur d'origine de ses champs
+  quand il revient de l'autre instance. Avant, elle était effacée : l'indication de l'instructeur et le bouton « Remplir
+  à nouveau automatiquement » disparaissaient. Cette valeur n'est toujours pas envoyée à l'autre instance.
+- Les dossiers déjà revenus de l'autre instance ne sont pas réparés : leur valeur d'origine est perdue.
+
 ## 0.20.2 (reprise après une panne de passerelle, protocole 1.7 inchangé)
 
 Aucune migration, aucun réglage, aucune nouvelle adresse WSO2. A et B peuvent être mises à jour dans n'importe quel ordre ;

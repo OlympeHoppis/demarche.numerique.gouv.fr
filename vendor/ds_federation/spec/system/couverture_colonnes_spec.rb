@@ -54,7 +54,7 @@ describe "Couverture des colonnes de Démarches Numériques" do
       computed => %w[created_at updated_at rebased_at fetch_external_data_exceptions],
       apart => %w[etablissement_id],
       "modifications en cours ou historique : seul le flux principal est recopié" => %w[stream source_stream checkpoint discarded_at],
-      undecided => %w[prefilled_original_value],
+      "gardée par l'instance qui a prérempli le champ, jamais envoyée" => %w[prefilled_original_value],
     },
     "individuals" => { local => %w[id dossier_id], computed => %w[created_at updated_at], undecided => %w[email_verified_at] },
     "commentaires" => { local => %w[id dossier_id], apart => %w[email instructeur_id expert_id] },
