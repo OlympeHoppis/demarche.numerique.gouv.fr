@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- L'éditeur des démarches s'affiche de nouveau en développement : le mode strict de Flipper refusait aussi d'ajouter un
+  flag `ds_offline_<type>` inconnu (« Could not find feature »), ce que la correction 0.1.1 ne couvrait pas.
+
 ## 0.2.0
 
 - **Types de champ retirés même sur une instance reliée à Internet** : règle reprise de `ds_federation`. Réglage

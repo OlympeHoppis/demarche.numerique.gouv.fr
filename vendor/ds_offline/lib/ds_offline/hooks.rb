@@ -1,15 +1,23 @@
 # frozen_string_literal: true
 
+require "flipper"
+require "flipper/adapters/strict"
+
 module DsOffline
   # Accroches dans Démarches Numériques, toutes par Module#prepend : aucun fichier de DN n'est modifié.
   module Hooks
     # Un type de champ masqué reçoit un feature flag Flipper propre à la gem (ds_offline_<type>) :
     # l'éditeur de DN ne le propose plus, sauf aux démarches pour lesquelles un super-admin active ce flag.
     # Le flag est déclaré dans Flipper au premier usage : en développement, DN met Flipper en mode strict,
-    # qui refuse un flag inconnu.
+    # qui refuse de lire un flag inconnu, et même de l'ajouter : with_sync_mode lève ce contrôle le temps
+    # de la déclaration.
     module TypeDeChampMasque
       def feature_flag
-        :"ds_offline_#{sti_name}".tap { ::Flipper.add(it) unless ::Flipper.exist?(it) }
+        :"ds_offline_#{sti_name}".tap do |flag|
+          next if ::Flipper.exist?(flag)
+
+          ::Flipper::Adapters::Strict.with_sync_mode { ::Flipper.add(flag) }
+        end
       end
     end
 
