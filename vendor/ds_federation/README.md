@@ -183,7 +183,8 @@ Variables facultatives :
 - **Supervision** : page « Démarches partagées » du manager (`/manager/demarches_partagees`), pour réessayer,
   comparer, redemander une image ou écarter un événement refusé.
 - **Alertes** : un courriel dès qu'un problème apparaît, puis un par jour tant qu'il en reste, à tous les
-  super-admins ou à `DS_FEDERATION_ALERT_EMAILS`. Il ne contient que des numéros de démarche et des nombres.
+  super-admins ou à `DS_FEDERATION_ALERT_EMAILS`. Il ne contient que des numéros de démarche et des nombres,
+  jamais l'adresse du manager.
 - Une image impossible à construire est notée et refaite une minute plus tard, puis toutes les heures.
 - `bin/rails ds_federation:status` affiche aussi le nombre d'événements en attente, en échec et refusés.
 - Panne passagère à la réception (instance d'origine injoignable pendant le téléchargement d'une pièce jointe) :
